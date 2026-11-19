@@ -322,6 +322,14 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
 .md-grid .chip{min-width:42px;justify-content:center;font-family:var(--mono);font-size:0.75rem}
 .md-hit mark{background:var(--accent);color:var(--surface);border-radius:2px;padding:0 1px}
 .md-nav .chip:disabled{opacity:.4;cursor:default}
+.md-nav #mdDoc{font-weight:500}
+.md-note{font-size:0.8125rem;color:var(--ink2);margin:-8px 0 16px}
+.md-note summary,.md-ans summary{cursor:pointer;color:var(--ink3);font-size:0.8125rem}
+.md-note p{margin:6px 0}
+.md-note a{color:var(--accent)}
+.md-ans{border-top:1px dashed var(--rule);margin-top:6px;padding-top:8px}
+.md-ans summary{color:var(--accent)}
+.md-ans .txt{padding-top:4px;font-size:0.9375rem;color:var(--ink)}
 [data-furi="off"] .md-line rt{display:none}
 [data-furi="on"] .md-line.jp .txt{line-height:2.35}
 
@@ -372,7 +380,7 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
     <button class="tab" role="tab" aria-controls="view" data-view="grammar">文法<small>N2</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="speak">会話<small>音読</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="quiz">小試験<small>4択</small></button>
-    <button class="tab" role="tab" aria-controls="view" data-view="text">対訳<small>01–113</small></button>
+    <button class="tab" role="tab" aria-controls="view" data-view="text">対訳<small>聴解</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="files">ファイル<small>FILE</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="stats">記録<small>LOG</small></button>
     <div class="spacer"></div>
@@ -398,7 +406,7 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
   <div id="banner" hidden></div>
 </div>
 <script>
-const VER="v8";
+const VER="v9";
 const VOCAB=[],GRAM=[],SPK=[];
 let _c="",_L="",_i=0,F=[];
 const P=s=>s.replace(/[（(][^）)]*[）)]/g,"");
@@ -421,6 +429,7 @@ const G={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:a[2],exc:a[3],note:a[4],f:F[
 const S={push:a=>SPK.push({_t:"S",jp:a[0],zh:a[1],note:a[2]||"",f:F[_i],lv:+_L[_i++],cat:_c})};
 const GW={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:P(a[2]),exc:a[3],note:a[4],f:a[2],lv:a[5],cat:_c})};
 const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0],lv:a[3],cat:_c})};
+const CK=["N1/2010-07","N1/2010-12","N1/2011-07","N1/2011-12","N1/2012-07","N1/2012-12","N1/2013-07","N1/2013-12","N1/2014-07","N1/2014-12","N1/2015-07","N1/2015-12","N1/2016-07","N1/2016-12","N1/2017-07","N1/2017-12","N1/2018-07","N1/2018-12","N1/2019-07","N1/2019-12","N1/2020-12","N1/2021-07","N1/2021-12","N1/2022-07","N1/2022-12","N1/2023-07","N1/2023-12","N1/2024-07","N1/2024-12","N1/2025-07","N1/2025-12","N1/2026-07","N2/2010-07","N2/2010-12","N2/2011-07","N2/2011-12","N2/2012-07","N2/2012-12","N2/2013-07","N2/2013-12","N2/2014-07","N2/2014-12","N2/2015-07","N2/2015-12","N2/2016-07","N2/2016-12","N2/2017-07","N2/2017-12","N2/2018-07","N2/2018-12","N2/2019-07","N2/2019-12","N2/2020-12","N2/2021-07","N2/2021-12","N2/2022-07","N2/2022-12","N2/2023-07","N2/2023-12","N2/2024-07","N2/2024-12","N2/2025-07","N2/2025-12","N2/2026-07","N3/2010-07","N3/2010-12","N3/2011-07","N3/2011-12","N3/2012-07","N3/2012-12","N3/2013-07","N3/2013-12","N3/2014-07","N3/2014-12","N3/2015-07","N3/2015-12","N3/2016-07","N3/2016-12","N3/2017-07","N3/2017-12","N3/2018-07","N3/2018-12","N3/2019-07","N3/2019-12","N3/2020-12","N3/2021-07","N3/2021-12","N3/2022-07","N3/2022-12","N3/2023-07","N3/2023-12","N3/2024-07","N3/2024-12","N3/2025-07","N3/2025-12","N3/2026-07"];
 _c="動詞・自他ペア";
 W.push(["上がる","あがる","上升；提高〈自〉","給料(きゅうりょう)が上(あ)がった。","工资涨了。",3]);
 W.push(["上げる","あげる","提高；举起〈他〉","品質(ひんしつ)を上(あ)げたい。","想提高质量。",3]);
@@ -5395,7 +5404,8 @@ const defState = {
         list:false, glist:false, slist:false,   /* 一覧表示かどうか（種類ごと） */
         gc:"", sc:"",                           /* 文法・会話の分類の絞り込み（"" = すべて） */
         furi:true, lvs:[3,2,1], bar:false, autoNext:false, hard:false, qmode:"mix",
-        exam:"2026-12-06" }
+        exam:"2026-12-06",
+        mdDoc:"01-113", mdPos:{} }       /* 対訳：開いている教材と、教材ごとの位置（01–113 は mdSec） */
 };
 let st = JSON.parse(JSON.stringify(defState));   // そのまま使うと defState 自体が書き換わる
 try{ const r = localStorage.getItem(LS); if(r) st = deepMerge(defState, JSON.parse(r)); }catch(e){}
@@ -6687,57 +6697,93 @@ function bindSync(){
 }
 
 
-/* ---- 対訳（Markdown を読み込んで表示） ---- */
-const MD_SRC = "texts/01-113.md";
-let MD = null, mdErr = "";
+/* ---- 対訳（Markdown を読み込んで表示） ----
+   教材は 2 種類。01–113（JP:/CN: 形式）と、JLPT 聴解の過去問（texts/choukai/N2/2024-07.md）。
+   聴解は「日本語の行（行末に空白 2 つ）→ 中国語の行」の組で、### が 1 問。
+   一覧 CK は build.sh が texts/choukai を見て作る。開いている位置は教材ごとに覚える。 */
+const MD_MAIN = "01-113";
+const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : "texts/choukai/"+id+".md";
+const ckName = id => { const [lv, ym] = id.split("/"), [y, m] = ym.split("-"); return lv+" 聴解 "+y+"年"+(+m)+"月"; };
+const MDS = {}, mdErrs = {};
+const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
+const mdPos = id => id===MD_MAIN ? st.cfg.mdSec|0 : (st.cfg.mdPos||{})[id]|0;
+function mdSetPos(id, k){ if(id===MD_MAIN) st.cfg.mdSec=k; else { st.cfg.mdPos = st.cfg.mdPos||{}; st.cfg.mdPos[id]=k; } }
 // HTML はエスケープし、<ruby>/<rt> だけ戻す（<br> は行単位で組むので捨てる）
 const mdInline = s => esc(s.replace(/<br\s*\/?>/gi,"").trim())
   .replace(/&lt;(\/?)(ruby|rt|rp)&gt;/g,"<$1$2>")
-  .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
-const mdPlain = s => s.replace(/<rt>[^<]*<\/rt>/g,"").replace(/<[^>]+>/g,"").trim();
-function parseMd(src){
-  const doc = {title:"", secs:[]}; let sec=null, para=null;
+  .replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+const mdPlain = s => s.replace(/<rt>[^<]*<\/rt>/g,"").replace(/<[^>]+>/g,"").replace(/\*\*/g,"").trim();
+function parseMd(src, ck){
+  const doc = {title:"", note:[], secs:[]}; let sec=null, para=null, grp="", gno="";
   const flush = ()=>{ if(para && para.length && sec) sec.paras.push(para); para=null; };
+  const open = (name, chip, ts)=>{ flush(); sec={name, chip:chip||name, ts:ts||"", paras:[]}; doc.secs.push(sec); };
   for(const raw of src.replace(/\r/g,"").split("\n")){
     const line = raw.trimEnd();
     let m;
     if(m=line.match(/^#\s+(.*)/)){ flush(); doc.title=m[1]; continue; }
-    if(m=line.match(/^#{2,3}\s+(.*)/)){ flush(); sec={name:m[1], paras:[]}; doc.secs.push(sec); continue; }
+    if(ck && (m=line.match(/^>\s?(.*)/))){ if(m[1].trim()) doc.note.push(mdInline(m[1])); continue; }
+    if(m=line.match(/^(#{2,3})\s+(.*)/)){
+      if(!ck){ open(m[2]); continue; }
+      const t = m[2].match(/^(.*?)\s*`([\d:]+)`\s*$/), name = t ? t[1] : m[2], ts = t ? t[2] : "";
+      if(m[1]==="##"){ grp = name.replace(/（[^）]*）/g,"").trim(); gno = (grp.match(/^問題(\d+)/)||[])[1]||"";
+        open(grp, gno || grp.slice(0,2), ts); }
+      else open(grp+" · "+name, (gno ? gno+"-" : "")+name.replace(/番$/,""), ts);
+      continue; }
     if(!line.trim()){ flush(); continue; }
-    if(!sec){ sec={name:"", paras:[]}; doc.secs.push(sec); }
+    if(!sec) open("");
     para = para || [];
     m = line.match(/^(JP|CN)[:：]\s*(.*)/);
-    const t = m ? (m[1]==="JP"?"jp":"zh") : "zh", body = m ? m[2] : line;
-    para.push({t, html:mdInline(body), plain:mdPlain(body)});
+    let t = "zh", body = line;
+    if(m){ t = m[1]==="JP" ? "jp" : "zh"; body = m[2]; }
+    else if(ck && (m=line.match(/^\*\*参考答案\*\*[:：]\s*(.*)/))){ t = "ans"; body = m[1]; }
+    else if(ck && / {2}$/.test(raw)) t = "jp";
+    const plain = mdPlain(body);   // 読み上げには「**女**：」のような話し手の名前を入れない
+    para.push({t, html:mdInline(body), plain, say: /^\*\*[^*]+\*\*[:：]/.test(body) ? plain.replace(/^[^:：]+[:：]\s*/,"") : plain});
   }
-  flush(); return doc;
+  flush();
+  doc.secs = doc.secs.filter(s=>s.paras.length);     // 見出しだけの「## 問題1」などは捨てる
+  return doc;
 }
-function loadMd(){
-  fetch(MD_SRC).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })
-    .then(t=>{ MD=parseMd(t); if(st.cfg.view==="text") vText(); })
-    .catch(e=>{ mdErr=String(e.message||e); if(st.cfg.view==="text") vText(); });
+function loadMd(id){
+  fetch(mdSrc(id)).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t=>{ MDS[id]=parseMd(t, id!==MD_MAIN); if(st.cfg.view==="text") vText(); })
+    .catch(e=>{ mdErrs[id]=String(e.message||e); if(st.cfg.view==="text") vText(); });
 }
 function mdLine(l, q){
   let h = l.html;
   if(q && l.plain.includes(q) && !/<ruby>/.test(h)) h = h.split(esc(q)).join("<mark>"+esc(q)+"</mark>");
+  if(l.t==="ans")       // 聴く練習なので、答えは押すまで隠す（検索で当たったときは開いておく）
+    return '<details class="md-ans"'+(q&&l.plain.includes(q)?" open":"")+'><summary>参考答案</summary><div class="txt">'+h+'</div></details>';
   return '<div class="md-line '+l.t+'"><div class="txt">'+h+'</div>' +
-    (l.t==="jp" ? '<button class="speak" data-say="'+esc(l.plain)+'">◗</button>' : "") + '</div>';
+    (l.t==="jp" ? '<button class="speak" data-say="'+esc(l.say||l.plain)+'">◗</button>' : "") + '</div>';
+}
+function mdDocSel(id){
+  const opt = (v, label) => '<option value="'+esc(v)+'"'+(v===id?" selected":"")+'>'+esc(label)+'</option>';
+  return '<div class="md-nav"><select id="mdDoc" aria-label="教材を選ぶ">' +
+    '<optgroup label="教材">'+opt(MD_MAIN, "01–113 日中対訳")+'</optgroup>' +
+    ["N1","N2","N3"].map(lv=>{ const xs = CK.filter(c=>c.startsWith(lv+"/")).sort().reverse();
+      return xs.length ? '<optgroup label="'+lv+' 聴解（過去問）">'+xs.map(c=>opt(c, ckName(c))).join("")+'</optgroup>' : ""; }).join("") +
+    '</select></div>';
 }
 function vText(){
+  const id = mdId(), MD = MDS[id], ck = id!==MD_MAIN, err = mdErrs[id];
   if(!MD){
-    head("対訳", mdErr ? "読み込みに失敗しました" : "読み込み中…");
-    $("#view").innerHTML = '<div class="empty">'+(mdErr ? '<div class="big">'+esc(MD_SRC)+' を読み込めません。</div><div class="note">'+esc(mdErr)+'</div>' : '読み込み中…')+'</div>';
-    if(!mdErr) loadMd(); return;
+    head("対訳", err ? "読み込みに失敗しました" : "読み込み中…");
+    $("#view").innerHTML = mdDocSel(id) + '<div class="empty">'+(err ? '<div class="big">'+esc(mdSrc(id))+' を読み込めません。</div><div class="note">'+esc(err)+'</div>' : '読み込み中…')+'</div>';
+    $("#mdDoc").onchange = e=>mdDoc(e.target.value);
+    if(!err) loadMd(id); return;
   }
   const secs = MD.secs, q = (st._tq||"").trim();
-  let i = Math.min(Math.max(0, st.cfg.mdSec|0), secs.length-1);
+  let i = Math.min(Math.max(0, mdPos(id)), secs.length-1);
   const nLines = secs.reduce((a,s)=>a+s.paras.reduce((b,p)=>b+p.filter(l=>l.t==="jp").length,0),0);
-  head("対訳", secs.length+" 課 · 日本語 "+nLines+" 行",
-    '<div class="md-grid">'+secs.map((s,k)=>'<button class="chip" data-mdsec="'+k+'" aria-pressed="'+(!q&&k===i)+'">'+esc(s.name||k+1)+'</button>').join("")+'</div>',
+  const label = s => s.name + (s.ts ? "　"+s.ts : "");
+  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : secs.length+" 課")+" · 日本語 "+nLines+" 行",
+    '<div class="md-grid">'+secs.map((s,k)=>'<button class="chip" data-mdsec="'+k+'" aria-pressed="'+(!q&&k===i)+'" title="'+esc(label(s))+'">'+esc(s.chip||k+1)+'</button>').join("")+'</div>',
     lvChips().replace(/<button class="chip" data-lv[^]*?<\/button>/g,""));
   const nav = '<div class="md-nav">' +
     '<button class="chip" data-mdgo="-1"'+(i<=0?" disabled":"")+'>← 前へ</button>' +
-    '<select id="mdSel" aria-label="課を選ぶ">'+secs.map((s,k)=>'<option value="'+k+'"'+(k===i?" selected":"")+'>'+esc(s.name||String(k+1))+'</option>').join("")+'</select>' +
+    '<select id="mdSel" aria-label="'+(ck?"問題":"課")+'を選ぶ">'+secs.map((s,k)=>'<option value="'+k+'"'+(k===i?" selected":"")+'>'+esc(label(s)||String(k+1))+'</option>').join("")+'</select>' +
     '<button class="chip" data-mdgo="1"'+(i>=secs.length-1?" disabled":"")+'>次へ →</button></div>';
   let body;
   if(q){
@@ -6748,17 +6794,22 @@ function vText(){
        || '<div class="empty">該当なし</div>');
   } else {
     const s = secs[i];
-    body = nav + '<div class="group-head">'+esc(s.name)+'<span>'+s.paras.length+' 段落</span></div>' +
+    body = nav + '<div class="group-head">'+esc(s.name)+'<span>'+(s.ts ? "音声 "+esc(s.ts)+" · " : "")+s.paras.length+' 段落</span></div>' +
       s.paras.map(p=>'<div class="md-para">'+p.map(l=>mdLine(l)).join("")+'</div>').join("") +
       nav.replace('id="mdSel"','id="mdSel2"');
   }
-  $("#view").innerHTML = (MD.title?'<div class="md-h1">'+esc(MD.title)+'</div>':"") +
-    '<input class="field" id="tq" placeholder="全課から検索（日本語・中文）" value="'+esc(q)+'" style="margin-bottom:16px">' + body;
+  $("#view").innerHTML = mdDocSel(id) +
+    (MD.title?'<div class="md-h1">'+esc(MD.title)+'</div>':"") +
+    (MD.note.length ? '<details class="md-note"><summary>この回について</summary>'+MD.note.map(n=>'<p>'+n+'</p>').join("")+'</details>' : "") +
+    '<input class="field" id="tq" placeholder="'+(ck?"この回から検索":"全課から検索")+'（日本語・中文）" value="'+esc(q)+'" style="margin-bottom:16px">' + body;
+  $("#mdDoc").onchange = e=>mdDoc(e.target.value);
   ["#mdSel","#mdSel2"].forEach(id=>{ const s=$(id); if(s) s.onchange=()=>mdOpen(+s.value); });
   const inp=$("#tq"); inp.oninput=()=>{ st._tq=inp.value; const c=inp.selectionStart;
     vText(); const n=$("#tq"); n.focus(); n.setSelectionRange(c,c); };
 }
-function mdOpen(k){ st.cfg.mdSec=k; st._tq=""; save(); vText(); scrollTo(0,0); const w=$("main"); if(w) w.scrollTop=0; }
+const mdTop = ()=>{ scrollTo(0,0); const w=$("main"); if(w) w.scrollTop=0; };
+function mdOpen(k){ mdSetPos(mdId(), k); st._tq=""; save(); vText(); mdTop(); }
+function mdDoc(id){ st.cfg.mdDoc=id; st._tq=""; save(); vText(); mdTop(); }
 
 /* ============ events ============ */
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>setView(t.dataset.view));
@@ -6809,7 +6860,7 @@ document.addEventListener("click", e=>{
     if(v && /^\d{4}-\d{2}-\d{2}$/.test(v)){ st.cfg.exam=v; save(); render(); }
     return; }
   const mdS=e.target.closest("[data-mdsec]"); if(mdS){ mdOpen(+mdS.dataset.mdsec); return; }
-  const mdG=e.target.closest("[data-mdgo]"); if(mdG){ mdOpen((st.cfg.mdSec|0)+(+mdG.dataset.mdgo)); return; }
+  const mdG=e.target.closest("[data-mdgo]"); if(mdG){ mdOpen(mdPos(mdId())+(+mdG.dataset.mdgo)); return; }
   const c2=e.target.closest("[data-cat]");
   if(c2){ const i=c2.dataset.cat.indexOf(":"), t=c2.dataset.cat.slice(0,i), c=c2.dataset.cat.slice(i+1);
     if(t==="G"){ st.cfg.gc = (st.cfg.gc===c ? "" : c); st._gq=""; }
@@ -6847,9 +6898,10 @@ document.addEventListener("keydown", e=>{
     if(e.code==="ArrowRight"){ e.preventDefault(); go(1); return; }
   }
   if(e.key==="f"||e.key==="F"){ st.cfg.bar=!st.cfg.bar; save(); render(); return; }
-  if(st.cfg.view==="text" && !st._tq && MD){
-    if(e.code==="ArrowLeft" && (st.cfg.mdSec|0)>0){ e.preventDefault(); mdOpen((st.cfg.mdSec|0)-1); return; }
-    if(e.code==="ArrowRight" && (st.cfg.mdSec|0)<MD.secs.length-1){ e.preventDefault(); mdOpen((st.cfg.mdSec|0)+1); return; } }
+  if(st.cfg.view==="text" && !st._tq && MDS[mdId()]){
+    const k = mdPos(mdId()), n = MDS[mdId()].secs.length;
+    if(e.code==="ArrowLeft" && k>0){ e.preventDefault(); mdOpen(k-1); return; }
+    if(e.code==="ArrowRight" && k<n-1){ e.preventDefault(); mdOpen(k+1); return; } }
   if(st.cfg.view==="quiz"){
     if(e.code==="ArrowLeft"){ e.preventDefault(); qGo(-1); return; }
     if(e.code==="ArrowRight"||e.code==="Space"||e.code==="Enter"){ e.preventDefault(); qGo(1); return; }

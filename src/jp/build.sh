@@ -43,6 +43,8 @@ echo 'const S={push:a=>SPK.push({_t:"S",jp:a[0],zh:a[1],note:a[2]||"",f:F[_i],lv
 # 新形式：自包含（例文/本文は注音済み、級は最終フィールド）
 echo 'const GW={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:P(a[2]),exc:a[3],note:a[4],f:a[2],lv:a[5],cat:_c})};'
 echo 'const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0],lv:a[3],cat:_c})};'
+# 対訳タブの聴解の一覧（texts/choukai/N2/2024-07.md → "N2/2024-07"）。取り込みは choukai_import.py
+echo "const CK=[$(cd ../../texts/choukai 2>/dev/null && ls */*.md | sed 's/\.md$//; s/.*/"&"/' | paste -sd, -)];"
 
 # ---- 動詞（最优先）----
 wblk "動詞・自他ペア"   w01.js w02.js
