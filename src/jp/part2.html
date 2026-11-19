@@ -1173,14 +1173,16 @@ function importData(file){
 /*__SYNC__*/
 
 /* ---- 対訳（Markdown を読み込んで表示） ----
-   教材は 2 種類。01–113（JP:/CN: 形式）と、JLPT 聴解の過去問（texts/choukai/N2/2024-07.md）。
+   教材は 3 種類。01–113 と N1〜N3 の例文と会話（どちらも JP:/CN: 形式、texts/reibun/N2.md）、
+   JLPT 聴解の過去問（texts/choukai/N2/2024-07.md）。
    聴解は「日本語の行（行末に空白 2 つ）→ 中国語の行」の組で、### が 1 問。
-   一覧 CK は build.sh が texts/choukai を見て作る。開いている位置は教材ごとに覚える。 */
+   一覧 CK・RB は build.sh がフォルダを見て作る。開いている位置は教材ごとに覚える。 */
 const MD_MAIN = "01-113";
-const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : "texts/choukai/"+id+".md";
+const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
+const rbName = id => id.slice(2)+" 例文と会話";
 const ckName = id => { const [lv, ym] = id.split("/"), [y, m] = ym.split("-"); return lv+" 聴解 "+y+"年"+(+m)+"月"; };
 const MDS = {}, mdErrs = {};
-const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
+const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
 const mdPos = id => id===MD_MAIN ? st.cfg.mdSec|0 : (st.cfg.mdPos||{})[id]|0;
 function mdSetPos(id, k){ if(id===MD_MAIN) st.cfg.mdSec=k; else { st.cfg.mdPos = st.cfg.mdPos||{}; st.cfg.mdPos[id]=k; } }
 // HTML はエスケープし、<ruby>/<rt> だけ戻す（<br> は行単位で組むので捨てる）
@@ -1222,7 +1224,7 @@ function parseMd(src, ck){
 }
 function loadMd(id){
   fetch(mdSrc(id)).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })
-    .then(t=>{ MDS[id]=parseMd(t, id!==MD_MAIN); if(st.cfg.view==="text") vText(); })
+    .then(t=>{ MDS[id]=parseMd(t, CK.includes(id)); if(st.cfg.view==="text") vText(); })
     .catch(e=>{ mdErrs[id]=String(e.message||e); if(st.cfg.view==="text") vText(); });
 }
 function mdLine(l, q){
@@ -1236,13 +1238,13 @@ function mdLine(l, q){
 function mdDocSel(id){
   const opt = (v, label) => '<option value="'+esc(v)+'"'+(v===id?" selected":"")+'>'+esc(label)+'</option>';
   return '<div class="md-nav"><select id="mdDoc" aria-label="教材を選ぶ">' +
-    '<optgroup label="教材">'+opt(MD_MAIN, "01–113 日中対訳")+'</optgroup>' +
+    '<optgroup label="教材">'+opt(MD_MAIN, "01–113 日中対訳")+RB.map(r=>opt(r, rbName(r))).join("")+'</optgroup>' +
     ["N1","N2","N3"].map(lv=>{ const xs = CK.filter(c=>c.startsWith(lv+"/")).sort().reverse();
       return xs.length ? '<optgroup label="'+lv+' 聴解（過去問）">'+xs.map(c=>opt(c, ckName(c))).join("")+'</optgroup>' : ""; }).join("") +
     '</select></div>';
 }
 function vText(){
-  const id = mdId(), MD = MDS[id], ck = id!==MD_MAIN, err = mdErrs[id];
+  const id = mdId(), MD = MDS[id], ck = CK.includes(id), rb = RB.includes(id), err = mdErrs[id];
   if(!MD){
     head("対訳", err ? "読み込みに失敗しました" : "読み込み中…");
     $("#view").innerHTML = mdDocSel(id) + '<div class="empty">'+(err ? '<div class="big">'+esc(mdSrc(id))+' を読み込めません。</div><div class="note">'+esc(err)+'</div>' : '読み込み中…')+'</div>';
@@ -1253,7 +1255,7 @@ function vText(){
   let i = Math.min(Math.max(0, mdPos(id)), secs.length-1);
   const nLines = secs.reduce((a,s)=>a+s.paras.reduce((b,p)=>b+p.filter(l=>l.t==="jp").length,0),0);
   const label = s => s.name + (s.ts ? "　"+s.ts : "");
-  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : secs.length+" 課")+" · 日本語 "+nLines+" 行",
+  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : rb ? rbName(id)+" · "+secs.length+" 組" : secs.length+" 課")+" · 日本語 "+nLines+" 行",
     '<div class="md-grid">'+secs.map((s,k)=>'<button class="chip" data-mdsec="'+k+'" aria-pressed="'+(!q&&k===i)+'" title="'+esc(label(s))+'">'+esc(s.chip||k+1)+'</button>').join("")+'</div>',
     lvChips().replace(/<button class="chip" data-lv[^]*?<\/button>/g,""));
   const nav = '<div class="md-nav">' +
@@ -1276,7 +1278,7 @@ function vText(){
   $("#view").innerHTML = mdDocSel(id) +
     (MD.title?'<div class="md-h1">'+esc(MD.title)+'</div>':"") +
     (MD.note.length ? '<details class="md-note"><summary>この回について</summary>'+MD.note.map(n=>'<p>'+n+'</p>').join("")+'</details>' : "") +
-    '<input class="field" id="tq" placeholder="'+(ck?"この回から検索":"全課から検索")+'（日本語・中文）" value="'+esc(q)+'" style="margin-bottom:16px">' + body;
+    '<input class="field" id="tq" placeholder="'+(ck?"この回から検索":rb?"全組から検索":"全課から検索")+'（日本語・中文）" value="'+esc(q)+'" style="margin-bottom:16px">' + body;
   $("#mdDoc").onchange = e=>mdDoc(e.target.value);
   ["#mdSel","#mdSel2"].forEach(id=>{ const s=$(id); if(s) s.onchange=()=>mdOpen(+s.value); });
   const inp=$("#tq"); inp.oninput=()=>{ st._tq=inp.value; const c=inp.selectionStart;

@@ -54,6 +54,14 @@ cd src/jp && python3 choukai_import.py <元のフォルダ> && ./build.sh
 
 「参考答案」は押すまで隠し、読み上げでは話し手の名前（`**女**：`）を読まない。
 
+同じ教材選択に N1・N2・N3 の「例文と会話」（各 120 組）もある。`texts/reibun/N2.md` の形で、
+元の `N2例文_转录_振假名_ruby.md` を `reibun_import.py` で 01–113 と同じ JP:/CN: 形式に組み直したもの。
+会話は日本語と中国語を 1 行ずつ組にする（折り返し行はつなぎ、「中譯」の見出しは捨てる）。
+
+```bash
+cd src/jp && python3 reibun_import.py <元のフォルダ>/N*例文_转录_振假名_ruby.md && ./build.sh
+```
+
 ## データを増やすとき
 
 - 日本語版の語彙：`src/jp/wNN.js`（自己完結形式）に追記 → `python3 wcheck.py w*.js`

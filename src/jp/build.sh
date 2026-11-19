@@ -45,6 +45,8 @@ echo 'const GW={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:P(a[2]),exc:a[3],note
 echo 'const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0],lv:a[3],cat:_c})};'
 # 対訳タブの聴解の一覧（texts/choukai/N2/2024-07.md → "N2/2024-07"）。取り込みは choukai_import.py
 echo "const CK=[$(cd ../../texts/choukai 2>/dev/null && ls */*.md | sed 's/\.md$//; s/.*/"&"/' | paste -sd, -)];"
+# 同じく例文と会話（texts/reibun/N2.md → "R/N2"）。取り込みは reibun_import.py
+echo "const RB=[$(cd ../../texts/reibun 2>/dev/null && ls *.md | sed 's/\.md$//; s/.*/"R\/&"/' | paste -sd, -)];"
 
 # ---- 動詞（最优先）----
 wblk "動詞・自他ペア"   w01.js w02.js
