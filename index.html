@@ -330,19 +330,6 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
 .md-ans{border-top:1px dashed var(--rule);margin-top:6px;padding-top:8px}
 .md-ans summary{color:var(--accent)}
 .md-ans .txt{padding-top:4px;font-size:0.9375rem;color:var(--ink)}
-/* 業務資料（texts/docs） */
-.doc-frame{display:block;width:100%;min-height:70vh;border:1px solid var(--rule);border-radius:12px;background:#fff}
-.doc-md{font-size:0.9375rem;line-height:1.8}
-.doc-md h2{font-size:1.25rem;margin:0 0 12px}
-.doc-md h3{font-size:1.0625rem;margin:28px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
-.doc-md h4,.doc-md h5{font-size:0.9375rem;margin:20px 0 6px;color:var(--accent)}
-.doc-md p{margin:0 0 10px}
-.doc-md ul,.doc-md ol{margin:0 0 10px;padding-left:1.5em}
-.doc-md code{font-family:var(--mono);font-size:0.8125rem;background:var(--surface2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
-.doc-tbl{overflow-x:auto;margin:0 0 14px}
-.doc-tbl table{border-collapse:collapse;min-width:100%;font-size:0.8125rem}
-.doc-tbl th,.doc-tbl td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top}
-.doc-tbl th{background:var(--surface2);white-space:nowrap}
 [data-furi="off"] .md-line rt{display:none}
 [data-furi="on"] .md-line.jp .txt{line-height:2.35}
 
@@ -419,7 +406,7 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
   <div id="banner" hidden></div>
 </div>
 <script>
-const VER="v11";
+const VER="v12";
 const VOCAB=[],GRAM=[],SPK=[];
 let _c="",_L="",_i=0,F=[];
 const P=s=>s.replace(/[（(][^）)]*[）)]/g,"");
@@ -444,7 +431,6 @@ const GW={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:P(a[2]),exc:a[3],note:a[4],
 const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0],lv:a[3],cat:_c})};
 const CK=["N1/2010-07","N1/2010-12","N1/2011-07","N1/2011-12","N1/2012-07","N1/2012-12","N1/2013-07","N1/2013-12","N1/2014-07","N1/2014-12","N1/2015-07","N1/2015-12","N1/2016-07","N1/2016-12","N1/2017-07","N1/2017-12","N1/2018-07","N1/2018-12","N1/2019-07","N1/2019-12","N1/2020-12","N1/2021-07","N1/2021-12","N1/2022-07","N1/2022-12","N1/2023-07","N1/2023-12","N1/2024-07","N1/2024-12","N1/2025-07","N1/2025-12","N1/2026-07","N2/2010-07","N2/2010-12","N2/2011-07","N2/2011-12","N2/2012-07","N2/2012-12","N2/2013-07","N2/2013-12","N2/2014-07","N2/2014-12","N2/2015-07","N2/2015-12","N2/2016-07","N2/2016-12","N2/2017-07","N2/2017-12","N2/2018-07","N2/2018-12","N2/2019-07","N2/2019-12","N2/2020-12","N2/2021-07","N2/2021-12","N2/2022-07","N2/2022-12","N2/2023-07","N2/2023-12","N2/2024-07","N2/2024-12","N2/2025-07","N2/2025-12","N2/2026-07","N3/2010-07","N3/2010-12","N3/2011-07","N3/2011-12","N3/2012-07","N3/2012-12","N3/2013-07","N3/2013-12","N3/2014-07","N3/2014-12","N3/2015-07","N3/2015-12","N3/2016-07","N3/2016-12","N3/2017-07","N3/2017-12","N3/2018-07","N3/2018-12","N3/2019-07","N3/2019-12","N3/2020-12","N3/2021-07","N3/2021-12","N3/2022-07","N3/2022-12","N3/2023-07","N3/2023-12","N3/2024-07","N3/2024-12","N3/2025-07","N3/2025-12","N3/2026-07"];
 const RB=["R/N1","R/N2","R/N3"];
-const DOCS=[["D/071a-explain.html","案件匹配功能讲解"],["D/071b-requirements.md","071 案件マッチング"],["D/071c-mockup.html","案件マッチング（PC表示）"]];
 _c="動詞・自他ペア";
 W.push(["上がる","あがる","上升；提高〈自〉","給料(きゅうりょう)が上(あ)がった。","工资涨了。",3]);
 W.push(["上げる","あげる","提高；举起〈他〉","品質(ひんしつ)を上(あ)げたい。","想提高质量。",3]);
@@ -6718,65 +6704,11 @@ function bindSync(){
    聴解は「日本語の行（行末に空白 2 つ）→ 中国語の行」の組で、### が 1 問。
    一覧 CK・RB は build.sh がフォルダを見て作る。開いている位置は教材ごとに覚える。 */
 const MD_MAIN = "01-113";
-const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("D/") ? "texts/docs/"+id.slice(2) : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
+const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
 const rbName = id => id.slice(2)+" 例文と会話";
-/* 業務資料（texts/docs）。日本語の対訳ではないので、md は見出し・表・箇条書きをそのまま組み、
-   html は元の見た目のまま iframe で見せる（同じオリジンなので高さを中身に合わせる）。 */
-const isDoc = id => id.startsWith("D/");
-const docName = id => (DOCS.find(d=>d[0]===id)||[,id.slice(2)])[1];
-function docMd(src){
-  const L = src.replace(/\r/g,"").split("\n"), out = []; let i = 0, m;
-  const inl = s => esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
-    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1");          // リポジトリ内への相対リンクは、ここでは開けないので文字だけ残す
-  const LIST = /^\s*([-*]|\d+\.)\s+(.*)/;
-  while(i < L.length){
-    const l = L[i];
-    if(!l.trim()){ i++; continue; }
-    if(m = l.match(/^(#{1,4})\s+(.*)/)){ const n = m[1].length+1; out.push('<h'+n+'>'+inl(m[2])+'</h'+n+'>'); i++; continue; }
-    if(/^\|/.test(l)){
-      const rows = []; while(i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
-      const cells = r => r.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
-      const head = rows.length > 1 && /^[\s|:-]+$/.test(rows[1]);
-      out.push('<div class="doc-tbl"><table>' + rows.filter((r,k)=>!(head && k===1)).map((r,k)=>'<tr>' +
-        cells(r).map(c=>head && !k ? '<th>'+inl(c)+'</th>' : '<td>'+inl(c)+'</td>').join("") + '</tr>').join("") + '</table></div>');
-      continue; }
-    if(m = l.match(LIST)){
-      const ol = /\d/.test(m[1]), items = [];
-      while(i < L.length && (m = L[i].match(LIST))){ items.push(m[2]); i++; }
-      out.push((ol?"<ol>":"<ul>") + items.map(x=>'<li>'+inl(x)+'</li>').join("") + (ol?"</ol>":"</ul>")); continue; }
-    const p = []; while(i < L.length && L[i].trim() && !/^(#{1,4}\s|\|)/.test(L[i]) && !LIST.test(L[i])) p.push(L[i++].trim());
-    out.push('<p>'+inl(p.join(""))+'</p>');
-  }
-  return out.join("");
-}
-function vDoc(id){
-  const src = mdSrc(id), html = /\.html$/.test(id);
-  head("対訳", "業務資料 · " + esc(docName(id)));
-  let body;
-  if(html) body = '<iframe class="doc-frame" id="docFrame" src="'+esc(src)+'" title="'+esc(docName(id))+'"></iframe>';
-  else if(MDS[id]) body = '<div class="doc-md">'+MDS[id].html+'</div>';
-  else body = '<div class="empty">'+(mdErrs[id] ? esc(src)+' を読み込めません。'+esc(mdErrs[id]) : '読み込み中…')+'</div>';
-  $("#view").innerHTML = mdDocSel(id) +
-    '<div class="md-nav"><a class="chip" href="'+esc(src)+'" target="_blank" rel="noopener">別のタブで開く ↗</a></div>' + body;
-  $("#mdDoc").onchange = e=>mdDoc(e.target.value);
-  if(!html && !MDS[id] && !mdErrs[id])
-    fetch(src).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })
-      .then(t=>{ MDS[id] = {html:docMd(t)}; if(st.cfg.view==="text" && mdId()===id) vDoc(id); })
-      .catch(e=>{ mdErrs[id] = String(e.message||e); if(st.cfg.view==="text" && mdId()===id) vDoc(id); });
-  const f = $("#docFrame");
-  if(f) f.onload = ()=>{ try{
-      const d = f.contentDocument, th = document.documentElement.getAttribute("data-theme");
-      if(th) d.documentElement.setAttribute("data-theme", th);     // 中身が配色の切り替えに対応していれば合わせる
-      // 枠線の分も足さないと、中にスクロールバーが出る。フォントの読み込みや幅の変化で伸びたら合わせ直す
-      const fit = ()=>{ f.style.height = d.documentElement.scrollHeight + (f.offsetHeight - f.clientHeight) + "px"; };
-      fit(); if(window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
-    }catch(e){} };
-}
-
 const ckName = id => { const [lv, ym] = id.split("/"), [y, m] = ym.split("-"); return lv+" 聴解 "+y+"年"+(+m)+"月"; };
 const MDS = {}, mdErrs = {};
-const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc) || DOCS.some(d=>d[0]===st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
+const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
 const mdPos = id => id===MD_MAIN ? st.cfg.mdSec|0 : (st.cfg.mdPos||{})[id]|0;
 function mdSetPos(id, k){ if(id===MD_MAIN) st.cfg.mdSec=k; else { st.cfg.mdPos = st.cfg.mdPos||{}; st.cfg.mdPos[id]=k; } }
 // HTML はエスケープし、<ruby>/<rt> だけ戻す（<br> は行単位で組むので捨てる）
@@ -6835,12 +6767,10 @@ function mdDocSel(id){
     '<optgroup label="教材">'+opt(MD_MAIN, "01–113 日中対訳")+RB.map(r=>opt(r, rbName(r))).join("")+'</optgroup>' +
     ["N1","N2","N3"].map(lv=>{ const xs = CK.filter(c=>c.startsWith(lv+"/")).sort().reverse();
       return xs.length ? '<optgroup label="'+lv+' 聴解（過去問）">'+xs.map(c=>opt(c, ckName(c))).join("")+'</optgroup>' : ""; }).join("") +
-    (DOCS.length ? '<optgroup label="業務資料">'+DOCS.map(d=>opt(d[0], d[1])).join("")+'</optgroup>' : "") +
     '</select></div>';
 }
 function vText(){
   const id = mdId(), MD = MDS[id], ck = CK.includes(id), rb = RB.includes(id), err = mdErrs[id];
-  if(isDoc(id)) return vDoc(id);
   if(!MD){
     head("対訳", err ? "読み込みに失敗しました" : "読み込み中…");
     $("#view").innerHTML = mdDocSel(id) + '<div class="empty">'+(err ? '<div class="big">'+esc(mdSrc(id))+' を読み込めません。</div><div class="note">'+esc(err)+'</div>' : '読み込み中…')+'</div>';
@@ -6971,7 +6901,7 @@ document.addEventListener("keydown", e=>{
     if(e.code==="ArrowRight"){ e.preventDefault(); go(1); return; }
   }
   if(e.key==="f"||e.key==="F"){ st.cfg.bar=!st.cfg.bar; save(); render(); return; }
-  if(st.cfg.view==="text" && !st._tq && MDS[mdId()] && !isDoc(mdId())){
+  if(st.cfg.view==="text" && !st._tq && MDS[mdId()]){
     const k = mdPos(mdId()), n = MDS[mdId()].secs.length;
     if(e.code==="ArrowLeft" && k>0){ e.preventDefault(); mdOpen(k-1); return; }
     if(e.code==="ArrowRight" && k<n-1){ e.preventDefault(); mdOpen(k+1); return; } }

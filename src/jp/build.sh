@@ -47,10 +47,6 @@ echo 'const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0]
 echo "const CK=[$(cd ../../texts/choukai 2>/dev/null && ls */*.md | sed 's/\.md$//; s/.*/"&"/' | paste -sd, -)];"
 # 同じく例文と会話（texts/reibun/N2.md → "R/N2"）。取り込みは reibun_import.py
 echo "const RB=[$(cd ../../texts/reibun 2>/dev/null && ls *.md | sed 's/\.md$//; s/.*/"R\/&"/' | paste -sd, -)];"
-# 業務資料（texts/docs/*.md・*.html）→ ["D/ファイル名","題"]。題は md の「# 」行か html の <title>。並びはファイル名順
-echo "const DOCS=[$(cd ../../texts/docs 2>/dev/null && for f in $(ls *.md *.html 2>/dev/null | sort); do
-  case $f in *.md) t=$(sed -n 's/^# //p' "$f" | head -1);; *) t=$(sed -n 's:.*<title>\(.*\)</title>.*:\1:p' "$f" | head -1);; esac
-  printf '["D/%s","%s"],' "$f" "${t:-$f}"; done | sed 's/,$//')];"
 
 # ---- 動詞（最优先）----
 wblk "動詞・自他ペア"   w01.js w02.js
