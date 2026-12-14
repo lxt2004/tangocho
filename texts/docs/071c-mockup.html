@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案件マッチング（PC表示）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* 色・寸法は実装（Ant Design Vue・DESIGN.md のトークン）に合わせている。データはすべてダミー */
+  :root {
+    --brand: #00a8f0;
+    --primary: #0090d8;
+    --brand-text: #006cc0;
+    --brand-weak: #e6f6ff;
+    --layout-bg: #f5f6f7;
+    --border: #e5e7e8;
+    --text: rgba(0, 0, 0, 0.88);
+    --muted: rgba(0, 0, 0, 0.45);
+    --warn-bg: #fffbe6; --warn-line: #ffe58f; --warn-text: #ad6800;
+    --info-bg: #e6f4ff; --info-line: #91caff;
+    --ai: #722ed1; --ai-bg: #f9f0ff; --ai-line: #d3adf7;
+    --error: #cf1322;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #dfe3e6; color: var(--text); font-family: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Hiragino Sans", Meiryo, sans-serif; font-size: 13px; }
+  .page-note { padding: 12px 20px; background: #fff; border-bottom: 1px dashed var(--muted); color: #5b6770; line-height: 1.8; }
+  .page-note strong { color: var(--text); }
+  .toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 12.5px; }
+  .toc a { color: var(--brand-text); text-decoration: none; }
+  .group-title { margin: 24px 20px 0; padding: 12px 16px; background: #fff; border-left: 4px solid var(--brand); line-height: 1.8; max-width: 1240px; }
+  .flow { display: flex; flex-direction: column; gap: 28px; padding: 20px 20px 32px; max-width: 1240px; }
+  .screen h2 { margin: 0 0 4px; font-size: 15px; }
+  .screen .desc { margin: 0 0 10px; color: #5b6770; font-size: 12.5px; line-height: 1.7; max-width: 1000px; }
+
+  /* アプリの外殻（縮めて描く） */
+  .app { position: relative; background: var(--layout-bg); border: 1px solid #c9d1d6; border-radius: 8px; overflow: hidden; min-height: 520px; display: grid; grid-template-rows: 48px 1fr; }
+  .app-head { display: flex; align-items: center; padding: 0 16px; background: linear-gradient(90deg, #fff 0, #fff 45%, #8fd4f6 100%); border-bottom: 3px solid; border-image: linear-gradient(90deg, #9ccc3c, #00a8f0) 1; }
+  .app-head .logo { font-weight: 700; color: var(--brand); letter-spacing: .03em; }
+  .app-head .user { margin-left: auto; background: #fff; border-radius: 2px; padding: 3px 10px; font-size: 12px; }
+  .app-main { display: grid; grid-template-columns: 168px 1fr; min-height: 0; }
+  .side { background: #fff; border-right: 1px solid var(--border); padding: 6px 0; font-size: 12.5px; }
+  .side div { padding: 8px 14px; }
+  .side .on { background: var(--brand-weak); box-shadow: inset 3px 0 0 var(--brand); color: var(--brand-text); }
+  .side.admin { background: #0c2a40; color: #cfd8de; border-right: none; }
+  .side.admin .on { background: #163a54; color: #fff; box-shadow: inset 3px 0 0 var(--brand); }
+  .side .sep { font-size: 11px; color: #8aa0ad; padding: 10px 14px 2px; }
+  .content { padding: 8px; min-width: 0; }
+  .card { background: #fff; border-radius: 2px; }
+  .card-head { height: 48px; padding: 0 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .card-head .title { font-weight: 600; font-size: 14px; }
+  .card-head .extra { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .card-body { padding: 12px 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+  .btn { border: 1px solid #d9d9d9; background: #fff; border-radius: 2px; padding: 4px 12px; font: inherit; font-size: 12.5px; color: var(--text); white-space: nowrap; }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+  .btn.ai { border-color: var(--ai-line); color: var(--ai); }
+  .btn.link { border: none; background: none; color: var(--brand-text); padding: 0 4px; }
+  .btn.danger { border: none; background: none; color: var(--error); padding: 0 4px; }
+  .search { border: 1px solid #d9d9d9; border-radius: 2px; padding: 4px 10px; width: 240px; color: var(--muted); background: #fff; }
+  .alert { border: 1px solid var(--info-line); background: var(--info-bg); border-radius: 2px; padding: 8px 12px; display: flex; gap: 12px; align-items: center; line-height: 1.6; }
+  .alert.warn { border-color: var(--warn-line); background: var(--warn-bg); }
+  .alert .grow { flex: 1; }
+  .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .tabs span { padding: 8px 0; }
+  .tabs span.on { color: var(--brand-text); box-shadow: inset 0 -2px 0 var(--brand); font-weight: 600; }
+  .tag { display: inline-block; padding: 0 6px; border: 1px solid #d9d9d9; border-radius: 2px; font-size: 11.5px; line-height: 18px; background: #fafafa; white-space: nowrap; }
+  .tag.blue { color: #0958d9; border-color: #91caff; background: #e6f4ff; }
+  .tag.green { color: #389e0d; border-color: #b7eb8f; background: #f6ffed; }
+  .tag.orange { color: #d46b08; border-color: #ffd591; background: #fff7e6; }
+  .tag.purple { color: var(--ai); border-color: var(--ai-line); background: var(--ai-bg); }
+  .tag.gray { color: rgba(0, 0, 0, 0.5); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .old { color: #d46b08; }
+
+  table.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .tbl th, .tbl td { padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .tbl th { background: #fafafa; font-weight: 600; white-space: nowrap; }
+  .drawer-wrap { display: grid; grid-template-columns: 1fr 720px; min-height: 520px; }
+  .drawer-wrap .dim { background: rgba(0,0,0,.35); }
+  .drawer { background: #fff; display: flex; flex-direction: column; }
+  .drawer-head { height: 52px; padding: 0 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; font-weight: 600; }
+  .drawer-body { padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+  .drawer-foot { margin-top: auto; padding: 10px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .field { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: start; }
+  .field label { color: #5b6770; padding-top: 5px; }
+  .input { border: 1px solid #d9d9d9; border-radius: 2px; padding: 4px 10px; background: #fff; min-height: 28px; }
+  .input.area { min-height: 64px; line-height: 1.6; white-space: pre-wrap; }
+  .box { border: 1px solid var(--ai-line); background: var(--ai-bg); border-radius: 2px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  .result { border: 1px solid var(--border); border-radius: 2px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .result .top { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; }
+  .result .top strong, .result .top a, .result .top .tag { white-space: nowrap; }
+  .score { font-weight: 700; font-size: 18px; color: var(--brand-text); min-width: 44px; }
+  .judge { display: grid; grid-template-columns: 18px 140px 1fr; gap: 2px 6px; font-size: 12px; }
+  .judge2 { display: grid; grid-template-columns: 18px 130px 140px 28px 1fr; gap: 3px 6px; font-size: 12px; align-items: center; }
+  .barbg { height: 6px; background: #f0f0f0; border-radius: 3px; overflow: hidden; } .bar { display: block; height: 100%; background: #52c41a; } .bar.part-bar { background: #fa8c16; }
+  .score.a { color: #389e0d; } .score.b { color: var(--brand-text); } .score.c { color: #d46b08; } .score.d { color: var(--error); }
+  .score small { font-size: 12px; margin-left: 2px; }
+  .result.plain { padding: 6px 12px; }
+  .alert.error { border-color: #ffccc7; background: #fff2f0; }
+  .seg { display: inline-flex; } .seg span { border: 1px solid #d9d9d9; padding: 2px 10px; font-size: 12px; background: #fff; } .seg span.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+  td a, .result a { color: var(--brand-text); }
+  .ok { color: #389e0d; } .part { color: #d46b08; } .ng { color: var(--error); } .unk { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page-note">
+  <strong>071 案件マッチング</strong>（要件書 071_案件マッチング.md）。管理のメニュー「業務」の1画面に3つのタブ。データはすべてダミー。
+  <div class="toc"><a href="#s1">1. 募集案件の一覧</a><a href="#s2">2. 募集案件の登録（AIで読み取る）</a><a href="#s3">3. 合う人を探した結果</a><a href="#s4">4. 要員から探す</a><a href="#s5">5. 外部の経歴書</a><a href="#s6">6. 合う案件を探した結果</a></div>
+</div>
+<div class="flow">
+
+<section class="screen" id="s1">
+  <h2>1. 募集案件の一覧</h2>
+  <p class="desc">既定は募集中だけ・登録の新しい順。案件名・内容・スキルの言葉で絞り込む。各行から「合う人を探す」（募集中のときだけ）。案件名を押すと直せる。画面が狭くて表を横に送るときも、操作の列は右に留める。</p>
+  <div class="app"><div class="app-head"><span class="logo">FORESTONE</span><span class="user">営業 太郎</span></div>
+  <div class="app-main"><div class="side admin"><div class="sep">業務</div><div>要員稼働管理</div><div>要員スキルシート</div><div class="on">案件マッチング</div></div>
+  <div class="content"><div class="card"><div class="card-head"><span class="title">案件マッチング</span><span class="extra"><button class="btn primary">＋ 新しい募集案件</button></span></div>
+  <div class="card-body">
+    <div class="tabs"><span class="on">募集案件</span><span>要員から探す</span><span>外部の経歴書</span></div>
+    <div style="display:flex;gap:8px"><span class="search">案件名・内容・スキル</span><span class="input">募集中 ▾</span></div>
+    <table class="tbl"><tr><th>案件名</th><th>必須スキル</th><th>単価</th><th>開始</th><th>場所</th><th>外国籍</th><th>状態</th><th>登録</th><th></th></tr>
+      <tr><td><a>損保向け契約管理システム更改</a><br><span class="muted small">株式会社サンプル</span></td><td><span class="tag">Java 3年以上</span> <span class="tag">Spring Boot</span> <span class="tag">詳細設計</span></td><td>55〜65万</td><td>2027/1/1</td><td>新宿（週2リモート）</td><td><span class="tag green">可</span></td><td><span class="tag blue">募集中</span></td><td>2026/12/10<br><span class="muted small">営業 太郎</span></td><td><button class="btn ai">✦ 合う人を探す</button><button class="btn link">募集終了にする</button><button class="btn danger">消す</button></td></tr>
+      <tr><td><a>物流WMSのAWS移行</a></td><td><span class="tag">AWS</span> <span class="tag">Terraform</span></td><td>〜70万</td><td>2027/2/1</td><td>フルリモート</td><td><span class="tag orange">不可</span></td><td><span class="tag blue">募集中</span></td><td>2026/12/9<br><span class="muted small">営業 花子</span></td><td><button class="btn ai">✦ 合う人を探す</button><button class="btn link">募集終了にする</button><button class="btn danger">消す</button></td></tr>
+      <tr><td><a>銀行勘定系 COBOL保守</a></td><td><span class="tag">COBOL</span> <span class="tag">JCL</span></td><td>50〜60万</td><td>即日</td><td>大手町</td><td><span class="tag gray">不明</span></td><td><span class="tag blue">募集中</span></td><td>2026/12/8<br><span class="muted small">営業 太郎</span></td><td><button class="btn ai">✦ 合う人を探す</button><button class="btn link">募集終了にする</button><button class="btn danger">消す</button></td></tr>
+    </table>
+  </div></div></div></div></div>
+</section>
+
+<section class="screen" id="s2">
+  <h2>2. 募集案件の登録（AIで読み取る）</h2>
+  <p class="desc">「本文を貼る」「ファイルを選ぶ」を切り替え、案件メールを貼るかファイルを選んで「AIで読み取る」。読み取った値が下の欄に入り、確かめて保存する。手で入れてもよい。</p>
+  <div class="app"><div class="app-head"><span class="logo">FORESTONE</span><span class="user">営業 太郎</span></div>
+  <div class="drawer-wrap"><div class="dim"></div><div class="drawer"><div class="drawer-head">募集案件を登録</div>
+  <div class="drawer-body">
+    <div class="box"><div><strong>案件メール・ファイルから読み取る</strong></div>
+      <div class="seg"><span class="on">本文を貼る</span><span>ファイルを選ぶ</span></div>
+      <div class="input area">【案件名】損保向け契約管理システム更改
+【必須】Java（3年以上）、Spring Boot、詳細設計からの経験
+【尚可】Oracle、損保業務
+【単価】55〜65万（スキル見合い）　【開始】1月〜長期　【場所】新宿（週2リモート）
+【外国籍】可（日本語N1レベル）</div>
+      <div style="display:flex;gap:8px;align-items:center"><span class="muted small" style="flex:1">読み取るために、中身をAIのサービスに送ります。</span><button class="btn ai">✦ AIで読み取る</button></div></div>
+    <div class="field"><label>案件名 *</label><div class="input">損保向け契約管理システム更改</div></div>
+    <div class="field"><label>内容 *</label><div class="input area">損害保険会社の契約管理システムの更改。Java（Spring Boot）で詳細設計〜結合テストを担当。</div></div>
+    <div class="field"><label>必須スキル</label><div class="input"><span class="tag">Java 3年以上 ×</span> <span class="tag">Spring Boot ×</span> <span class="tag">詳細設計の経験 ×</span></div></div>
+    <div class="field"><label>尚可スキル</label><div class="input"><span class="tag">Oracle ×</span> <span class="tag">損保業務 ×</span></div></div>
+    <div class="row2"><div class="field"><label>単価（万円）</label><div class="input">55 〜 65</div></div><div class="field"><label>開始時期</label><div class="input">2027/1/1</div></div>
+    <div class="field"><label>期間</label><div class="input">長期</div></div><div class="field"><label>場所</label><div class="input">新宿</div></div>
+    <div class="field"><label>働き方</label><div class="input">週2リモート</div></div><div class="field"><label>外国籍</label><div class="input">可 ▾</div></div>
+    <div class="field"><label>日本語</label><div class="input">N1レベル</div></div><div class="field"><label>取引先</label><div class="input">株式会社サンプル</div></div></div>
+  </div><div class="drawer-foot"><button class="btn">キャンセル</button><button class="btn primary">保存</button></div></div></div></div>
+</section>
+
+<section class="screen" id="s3">
+  <h2>3. 合う人を探した結果（募集案件 → 要員）</h2>
+  <p class="desc">外す条件で外した数を理由ごとに出す。上位の人はAIが判定し、合う度合いの順に並べる。判定のある行はすべて同じ形（点とA〜D・結論・理由・必須スキルごとの棒・合う尚可スキル・気になる点）。尚可スキルはAIが「合う」と判定したものだけを出す。判定の下に仮の評価である旨を一度だけ書き、その下は近さ（ベクトルのコサイン類似度）だけの行。</p>
+  <div class="app"><div class="app-head"><span class="logo">FORESTONE</span><span class="user">営業 太郎</span></div>
+  <div class="drawer-wrap"><div class="dim"></div><div class="drawer"><div class="drawer-head">合う人：損保向け契約管理システム更改</div>
+  <div class="drawer-body">
+    <div class="alert"><span class="grow">候補 42人 → 外した 9人（単価が合わない 4人・開始に間に合わない 5人）→ 近い順に 20人、うち 8人をAIが判定</span></div>
+    <div class="result"><div class="top"><span class="score a">88<small>A</small></span><span class="tag blue">社員</span><strong>王 L</strong><span class="muted small">経験9年・Java A・2027/1/1から・提案 60万</span><a class="small">スキルシート</a><span style="margin-left:auto" class="muted small">近さ 82%</span></div>
+      <div><strong>優先面接・即戦力候補として有力</strong></div>
+      <div class="small">損保の契約系の経験があり、すぐに入れる。詳細設計の経験は面談で確かめたい。</div>
+      <div class="judge2"><span class="ok">●</span><span>Java 3年以上</span><span class="barbg"><span class="bar" style="width:95%"></span></span><span>95</span><span class="muted">Java 7年（証券・損保の案件）</span>
+        <span class="ok">●</span><span>Spring Boot</span><span class="barbg"><span class="bar" style="width:85%"></span></span><span>85</span><span class="muted">直近2案件で使用</span>
+        <span class="part">◐</span><span>詳細設計の経験</span><span class="barbg"><span class="bar part-bar" style="width:60%"></span></span><span>60</span><span class="muted">基本設計は1件、詳細設計の記載が少ない</span></div>
+      <div class="small">尚可：<span class="tag green">Oracle</span> <span class="tag green">損保業務</span></div></div>
+    <div class="result"><div class="top"><span class="score b">71<small>B</small></span><span class="tag purple">外部</span><strong>協力会社A社 Lさん</strong><span class="muted small">経験5年・Java・Oracle・2027/1/1から・提案 58万</span><a class="small">内容</a><span style="margin-left:auto" class="muted small">近さ 77%</span></div>
+      <div><strong>条件次第で提案可</strong></div>
+      <div class="small">Java と詳細設計は合う。Spring Boot は経歴から分からない。</div>
+      <div class="judge2"><span class="ok">●</span><span>Java 3年以上</span><span class="barbg"><span class="bar" style="width:90%"></span></span><span>90</span><span class="muted">Java 5年</span>
+        <span class="unk">○</span><span>Spring Boot</span><span></span><span></span><span class="muted">経歴に記載なし</span>
+        <span class="ok">●</span><span>詳細設計の経験</span><span class="barbg"><span class="bar" style="width:80%"></span></span><span>80</span><span class="muted">詳細設計〜テストを3件</span></div>
+      <div class="small">尚可：<span class="tag green">Oracle</span>　<span class="muted">気になる点：日本語N2（N1レベルの指定）</span></div></div>
+    <div class="result"><div class="top"><span class="score d">35<small>D</small></span><span class="tag orange">BP</span><strong>李 M</strong><span class="muted small">経験4年・C# A・すぐ入れる</span><a class="small">スキルシート</a><span style="margin-left:auto" class="muted small">近さ 74%</span></div>
+      <div><strong>必須スキル不足</strong></div>
+      <div class="judge2"><span class="ng">✕</span><span>Java 3年以上</span><span class="barbg"><span class="bar" style="width:20%;background:#ff4d4f"></span></span><span>20</span><span class="muted">C# が中心、Java は1年</span></div>
+      <div class="small"><span class="muted">気になる点：Java の経験が短い</span></div></div>
+    <div class="muted small">AIの判定は経歴書・スキルシートに書かれたことだけによる仮の評価です。実際の力は面談で確かめてください。</div>
+    <div class="muted small">ここから下は近さだけ（AIの判定なし）</div>
+    <div class="result plain"><div class="top"><span class="tag blue">社員</span><strong>張 K</strong><span class="muted small">経験6年・Java B・Spring B</span><a class="small">スキルシート</a><span style="margin-left:auto" class="muted small">近さ 70%</span></div></div>
+    <div class="result plain"><div class="top"><span class="tag orange">BP</span><strong>陳 Y</strong><span class="muted small">経験12年・Java A・Oracle B</span><a class="small">スキルシート</a><span style="margin-left:auto" class="muted small">近さ 69%</span></div></div>
+  </div></div></div></div>
+  <p class="desc" style="margin-top:12px">AIの処理に失敗したとき：ドロワーは閉じず、中に理由と「もう一度探す」を出す（原因はサーバーのログに残す）。</p>
+  <div class="app" style="min-height:120px"><div class="drawer-wrap" style="min-height:120px"><div class="dim"></div><div class="drawer"><div class="drawer-head">合う人：損保向け契約管理システム更改</div>
+  <div class="drawer-body"><div class="alert error"><span class="ng">●</span><span class="grow">AIの処理に失敗しました。時間をおいて再度お試しください。</span><button class="btn">もう一度探す</button></div></div></div></div></div>
+</section>
+
+<section class="screen" id="s4">
+  <h2>4. 要員から探す</h2>
+  <p class="desc">社員・BPを名前・技術で探して選ぶか、外部の経歴書を選んで「合う案件を探す」。</p>
+  <div class="app" style="min-height:260px"><div class="app-head"><span class="logo">FORESTONE</span><span class="user">営業 太郎</span></div>
+  <div class="app-main"><div class="side admin"><div class="sep">業務</div><div class="on">案件マッチング</div></div>
+  <div class="content"><div class="card"><div class="card-body">
+    <div class="tabs"><span>募集案件</span><span class="on">要員から探す</span><span>外部の経歴書</span></div>
+    <div class="field"><label>社員・BP</label><div class="input">王 林（社員・開発1部・Java A） ▾</div></div>
+    <div class="field"><label>または外部</label><div class="input muted">外部の経歴書を選ぶ ▾</div></div>
+    <div><button class="btn ai">✦ 合う案件を探す</button></div>
+  </div></div></div></div></div>
+</section>
+
+<section class="screen" id="s5">
+  <h2>5. 外部の経歴書</h2>
+  <p class="desc">右上の「経歴書を取り込む」から、ファイルか本文と呼び名で取り込む。AIが読み取った内容だけを持ち、元のファイルは残さない。呼び名を押すと読み取った内容を見て、希望単価・参画可能日・国籍を直せる。</p>
+  <div class="app" style="min-height:300px"><div class="app-head"><span class="logo">FORESTONE</span><span class="user">営業 太郎</span></div>
+  <div class="app-main"><div class="side admin"><div class="sep">業務</div><div class="on">案件マッチング</div></div>
+  <div class="content"><div class="card"><div class="card-head"><span class="title">案件マッチング</span><span class="extra"><button class="btn primary">＋ 経歴書を取り込む</button></span></div><div class="card-body">
+    <div class="tabs"><span>募集案件</span><span>要員から探す</span><span class="on">外部の経歴書</span></div>
+    <table class="tbl"><tr><th>呼び名</th><th>主なスキル</th><th>希望単価</th><th>参画可能日</th><th>国籍</th><th>取り込み</th><th></th></tr>
+      <tr><td><a>協力会社A社 Lさん</a></td><td><span class="tag">Java</span> <span class="tag">Oracle</span> <span class="tag">詳細設計</span></td><td>58万</td><td>2027/1/1</td><td>中国</td><td>2026/12/10<br><span class="muted small">営業 太郎</span></td><td><button class="btn ai">✦ 合う案件を探す</button><button class="btn danger">消す</button></td></tr>
+      <tr><td><a>B社 Tさん</a></td><td><span class="tag">AWS</span> <span class="tag">Python</span></td><td class="muted">不明</td><td class="muted">すぐ</td><td>日本</td><td>2026/12/9<br><span class="muted small">営業 花子</span></td><td><button class="btn ai">✦ 合う案件を探す</button><button class="btn danger">消す</button></td></tr>
+    </table>
+  </div></div></div></div></div>
+</section>
+
+<section class="screen" id="s6">
+  <h2>6. 合う案件を探した結果（要員 → 募集案件）</h2>
+  <p class="desc">募集中の案件だけが候補。形は3.と同じで、行が募集案件になる。</p>
+  <div class="app" style="min-height:300px"><div class="app-head"><span class="logo">FORESTONE</span><span class="user">営業 太郎</span></div>
+  <div class="drawer-wrap"><div class="dim"></div><div class="drawer"><div class="drawer-head">合う案件：王 L</div>
+  <div class="drawer-body">
+    <div class="alert"><span class="grow">候補 15件 → 外した 2件（単価が合わない 2件）→ 近い順に 13件、うち 8件をAIが判定</span></div>
+    <div class="result"><div class="top"><span class="score a">88<small>A</small></span><strong>損保向け契約管理システム更改</strong><span class="muted small">55〜65万・2027/1/1・新宿・週2リモート</span><span style="margin-left:auto" class="muted small">近さ 82%</span></div>
+      <div><strong>優先面接・即戦力候補として有力</strong></div>
+      <div class="small">Java・Spring Boot の経験が長く、損保の契約系の経験もある。</div>
+      <div class="judge2"><span class="ok">●</span><span>Java 3年以上</span><span class="barbg"><span class="bar" style="width:95%"></span></span><span>95</span><span class="muted">Java 7年</span>
+        <span class="ok">●</span><span>Spring Boot</span><span class="barbg"><span class="bar" style="width:85%"></span></span><span>85</span><span class="muted">直近2案件で使用</span></div>
+      <div class="small">尚可：<span class="tag green">Oracle</span></div></div>
+    <div class="muted small">AIの判定は経歴書・スキルシートに書かれたことだけによる仮の評価です。実際の力は面談で確かめてください。</div>
+  </div></div></div></div>
+</section>
+
+</div>
+</body>
+</html>

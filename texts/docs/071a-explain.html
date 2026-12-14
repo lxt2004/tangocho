@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案件匹配功能讲解</title>
+<meta name="claude:search" content="FORESTONE 的「案件マッチング」功能的中文讲解页。说明简历与募集案件互相匹配的用法、三步匹配原理（条件排除、向量相似度、AI 判定）、结果的看法、隐私与权限以及注意点。白底黑字配红色强调，像时刻表一样的排版，含流程图和结果样例。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&family=Noto+Sans+SC:wght@400;600;800&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#ececec);--mut:light-dark(#5c5c5c,#a3a3a3);--line:light-dark(#111,#ececec);--soft:light-dark(#f1f1f1,#1c1c1c);--red:#e4002b;--ok:light-dark(#2f8a0e,#6fd24a);--warn:light-dark(#c25e00,#ffa24d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Archivo","Noto Sans SC","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px);border-top:6px solid var(--line)}
+.in{max-width:1180px;margin:0 auto}
+h1{font:800 clamp(34px,5vw,52px)/1.08 "Archivo","Noto Sans SC",sans-serif;font-stretch:112%;margin:0 0 14px}
+h2{font:800 clamp(24px,3vw,32px)/1.15 "Archivo","Noto Sans SC",sans-serif;margin:0 0 18px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:70ch}
+.jp{font-family:"Noto Sans JP",sans-serif}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.red{color:var(--red)}
+.scroll{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-top:1px solid var(--line);font-size:14px;white-space:nowrap}
+.scroll a{color:var(--ink);text-decoration:none;flex:none}.scroll a:hover{color:var(--red)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.lead{font-size:18px}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+.facts b{display:block;font:800 30px/1 "Archivo",sans-serif;font-stretch:112%}
+.facts span{font-size:14px;color:var(--mut)}
+figure{margin:0}
+svg{max-width:100%;height:auto;display:block}
+figcaption{font-size:14px;color:var(--mut);margin-top:8px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0;border-top:1px solid var(--line)}
+.grid3>div{padding:18px 20px 18px 0;border-bottom:1px solid var(--line)}
+.num{font:800 56px/1 "Archivo",sans-serif;font-stretch:112%;color:var(--red);display:block;margin-bottom:8px}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.steps li::before{counter-increment:s;content:counter(s);font:800 40px/1 "Archivo",sans-serif;font-stretch:112%}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+.card{border:1px solid var(--line);padding:14px 16px;background:var(--bg);font-size:14px}
+.card .top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.score{font:800 30px/1 "Archivo",sans-serif;color:var(--ok)}.score small{font-size:15px;margin-left:2px}
+.tag{border:1px solid currentColor;padding:0 6px;font-size:13px;white-space:nowrap}
+.row{display:grid;grid-template-columns:16px minmax(90px,130px) minmax(60px,1fr) 30px;gap:6px;align-items:center;margin:3px 0}
+.bar{height:7px;background:var(--soft)}.bar i{display:block;height:100%;background:var(--ok)}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);margin-top:14px}
+.grades div{padding:10px 8px 10px 0;border-bottom:1px solid var(--line)}
+.grades b{font:800 30px/1 "Archivo",sans-serif;display:block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+ul.plain{margin:0;padding-left:1.2em}ul.plain li{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+code{font-size:14px;background:var(--soft);padding:1px 5px;overflow-wrap:anywhere}
+.note{border-left:6px solid var(--red);padding:10px 14px;background:var(--soft);margin-top:16px;max-width:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band" style="border-top:0">
+<div class="in hero">
+  <div>
+    <p class="mut sm">FORESTONE ・ 管理メニュー → 業務 → <span class="jp">案件マッチング</span></p>
+    <h1>给一个案件找合适的人，<br>给一个人找合适的案件</h1>
+    <p class="lead">营业把案件邮件贴进来，AI 自动读取并登记为募集案件；点一下「<span class="jp">合う人を探す</span>」，系统从社員・BP 的スキルシート和外部简历里挑出合适的人，并给出分数、等级和逐项理由。反过来，也能从一个人找合适的案件。</p>
+    <div class="facts">
+      <div><b>3 步</b><span>条件排除 → 向量相似度 → AI 判定</span></div>
+      <div><b>约 10–30 秒</b><span>一次查找</span></div>
+      <div><b>1 次</b><span>每次读取或查找，计 AI 用量</span></div>
+    </div>
+  </div>
+  <figure>
+    <svg viewBox="0 0 600 360" role="img" aria-label="匹配的漏斗：42 人候补，按条件排除 9 人，按向量相似度取前 20 人，其中前 8 人由 AI 判定打分">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="10" y="20" width="580" height="62"/>
+        <rect x="70" y="118" width="460" height="62"/>
+        <rect x="140" y="216" width="320" height="62"/>
+      </g>
+      <rect x="210" y="300" width="180" height="50" fill="#e4002b"/>
+      <g fill="currentColor" font-size="15">
+        <text x="26" y="47" font-weight="800" font-size="22">42 人</text><text x="26" y="70">社員・BP 的スキルシート ＋ 外部简历</text>
+        <text x="86" y="145" font-weight="800" font-size="22">33 人</text><text x="86" y="168">① 排除：单价 4 人・开始时间 5 人</text>
+        <text x="156" y="243" font-weight="800" font-size="22">20 人</text><text x="156" y="266">② 向量相似度高的前 20 人</text>
+      </g>
+      <text x="300" y="331" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">③ AI 判定前 8 人</text>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ar)">
+        <line x1="300" y1="82" x2="300" y2="114"/><line x1="300" y1="180" x2="300" y2="212"/><line x1="300" y1="278" x2="300" y2="297"/>
+      </g>
+    </svg>
+    <figcaption>一次「<span class="jp">合う人を探す</span>」的过程。人数是示例。</figcaption>
+  </figure>
+</div>
+</section>
+
+<nav class="scroll" aria-label="目录">
+  <a href="#what">能做什么</a><a href="#how">怎么用</a><a href="#mech">原理</a><a href="#result">结果怎么看</a><a href="#safe">隐私与权限</a><a href="#note">注意点</a><a href="#common">顺带改进</a><a href="#files">资料与状态</a>
+</nav>
+
+<section class="band" id="what">
+<div class="in">
+  <h2>三个标签，三种用法</h2>
+  <div class="grid3">
+    <div><span class="num">1</span><h3 class="jp">募集案件</h3><p>贴案件邮件或选文件 → AI 读取案件名、必须/尚可技能、单价、开始时间、地点、外国籍可否等 → 确认后保存。每行点「<span class="jp">合う人を探す</span>」找人。</p></div>
+    <div><span class="num">2</span><h3 class="jp">要員から探す</h3><p>选一个社員・BP（按名字或技术搜索），或选一份外部简历，点「<span class="jp">合う案件を探す</span>」，找出合适的募集中案件。</p></div>
+    <div><span class="num">3</span><h3 class="jp">外部の経歴書</h3><p>协力公司等发来的简历，贴正文或选文件，AI 读取经验、技能、项目经历等保存。不作为スキルシート，单独管理；原文件不保存。</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="how">
+<div class="in two">
+  <div>
+    <h2>从案件邮件到候选人，5 步</h2>
+    <ol class="steps">
+      <li><div><h3>打开画面</h3><p class="sm">管理メニュー → 業務 → <span class="jp">案件マッチング</span>。需要 <code>job_matching.use</code> 权限（营业、管理员默认有）。</p></div></li>
+      <li><div><h3>登记案件</h3><p class="sm">「<span class="jp">＋ 新しい募集案件</span>」→ 选「<span class="jp">本文を貼る</span>」或「<span class="jp">ファイルを選ぶ</span>」→「<span class="jp">AIで読み取る</span>」。</p></div></li>
+      <li><div><h3>确认后保存</h3><p class="sm">AI 读不出来的栏位是空的，人工补上或修改。AI 不会自动保存。</p></div></li>
+      <li><div><h3>找人</h3><p class="sm">在案件那一行点「<span class="jp">合う人を探す</span>」，右侧抽屉里出结果。</p></div></li>
+      <li><div><h3>看理由，决定提案</h3><p class="sm">点「<span class="jp">スキルシート</span>」或「<span class="jp">内容</span>」看详细，最终由营业判断。</p></div></li>
+    </ol>
+  </div>
+  <div>
+    <h2>维护</h2>
+    <ul class="plain">
+      <li>点<strong>案件名</strong>可以修改案件；不再招人时点「<span class="jp">募集終了にする</span>」，只有募集中的案件会被匹配。</li>
+      <li>点外部简历的<strong>呼び名</strong>，可以看 AI 读取的内容，并修改希望单价、可参与日期、国籍。</li>
+      <li>スキルシート更新后不用做任何操作，下次查找时自动用最新内容。</li>
+      <li>画面窄时表格可横向滚动，操作按钮固定在右边。</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section class="band" id="mech">
+<div class="in">
+  <h2>原理：先用规则和向量筛，再让 AI 细看</h2>
+  <p>如果把所有人都交给 AI 判定，又慢又费 AI 用量。所以先用便宜的方法缩小范围，只让 AI 看最有希望的几个人。</p>
+  <figure style="margin-top:18px">
+    <div style="overflow-x:auto">
+    <svg viewBox="0 0 1000 250" role="img" aria-label="三步的处理流程：PHP 按条件排除，Gemini 嵌入转向量并在 MySQL 中比较相似度，Gemini 对前 8 人逐项判定" style="min-width:680px">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="2"><rect x="10" y="40" width="280" height="150"/><rect x="360" y="40" width="280" height="150"/></g>
+      <rect x="710" y="40" width="280" height="150" fill="none" stroke="#e4002b" stroke-width="3"/>
+      <g fill="currentColor" font-size="15">
+        <text x="26" y="72" font-weight="800" font-size="20">① 条件排除</text>
+        <text x="26" y="100">单价：案件上限 &lt; 提案单价</text><text x="26" y="124">开始：开始月末前空不出来</text><text x="26" y="148">外国籍：案件“不可”</text><text x="26" y="174" font-size="13" opacity=".7">条件不明的人不排除</text>
+        <text x="376" y="72" font-weight="800" font-size="20">② 向量相似度</text>
+        <text x="376" y="100">Gemini 嵌入：文本 → 768 维向量</text><text x="376" y="124">比较案件与每个人的“意思接近度”</text><text x="376" y="148">取前 20 人（近さ %）</text><text x="376" y="174" font-size="13" opacity=".7">向量存在 MySQL，内容不变就不重算</text>
+        <text x="726" y="72" font-weight="800" font-size="20" fill="#e4002b">③ AI 判定</text>
+        <text x="726" y="100">前 8 人一次性交给 Gemini</text><text x="726" y="124">必须技能逐项：分数＋依据</text><text x="726" y="148">尚可技能：只显示满足的</text><text x="726" y="174" font-size="13" opacity=".7">结果不保存，每次重新判定</text>
+      </g>
+      <g stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"><line x1="292" y1="115" x2="356" y2="115"/><line x1="642" y1="115" x2="706" y2="115"/></g>
+      <g fill="currentColor" font-size="13" opacity=".75"><text x="10" y="222">PHP（Laravel 内）</text><text x="360" y="222">Gemini gemini-embedding-001 ＋ MySQL</text><text x="710" y="222">Gemini（和其他 AI 功能同一套模型设置）</text></g>
+    </svg>
+    </div>
+    <figcaption>三步都在 Laravel 里完成，不需要额外的服务器或向量数据库。</figcaption>
+  </figure>
+  <p class="note sm">什么是“向量”：把一段文字转成一串数字，意思相近的文字，数字也相近。例如「Java・Spring Boot で詳細設計」和「Javaで基本設計〜製造」即使用词不同，也会被判断为接近。这一步只看意思接近，不判断是否满足条件，所以最后还要 AI 细看。</p>
+</div>
+</section>
+
+<section class="band" id="result">
+<div class="in stage">
+  <div>
+    <h2>结果怎么看</h2>
+    <p>AI 判定过的人按分数排在前面，每人一张卡片：</p>
+    <ul class="plain">
+      <li><strong>分数和等级</strong>：0–100 分，附 A–D。必须技能里只要有一项“不满足”，分数就低于 50。</li>
+      <li><strong>结论</strong>：一句话，例如「<span class="jp">優先面接・即戦力候補として有力</span>」「<span class="jp">必須スキル不足</span>」。</li>
+      <li><strong>必须技能逐项</strong>：● 满足　◐ 部分满足　✕ 不满足　○ 简历里看不出来，附分数条和依据。</li>
+      <li><strong>尚可技能</strong>：只显示 AI 判为满足的；另有“在意的点”（日语水平、地点、经验较旧等）。</li>
+      <li><strong>近さ</strong>：第②步的相似度。没被 AI 判定的人只显示这个。</li>
+    </ul>
+    <div class="grades">
+      <div><b style="color:var(--ok)">A</b><span class="sm">80 分以上</span></div>
+      <div><b style="color:#2a6fdb">B</b><span class="sm">65 分以上</span></div>
+      <div><b style="color:var(--warn)">C</b><span class="sm">50 分以上</span></div>
+      <div><b class="red">D</b><span class="sm">不到 50 分</span></div>
+    </div>
+  </div>
+  <figure>
+    <div class="card jp">
+      <div class="top"><span class="score">88<small>A</small></span><span class="tag" style="color:#2a6fdb">社員</span><strong>王 L</strong><span class="mut">経験9年・Java A・提案 60万</span><span class="mut" style="margin-left:auto">近さ 82%</span></div>
+      <p style="margin:8px 0 2px"><strong>優先面接・即戦力候補として有力</strong></p>
+      <p class="mut" style="margin:0 0 8px">損保の契約系の経験があり、すぐに入れる。</p>
+      <div class="row"><span style="color:var(--ok)">●</span><span>Java 3年以上</span><span class="bar"><i style="width:95%"></i></span><span>95</span></div>
+      <div class="row"><span style="color:var(--ok)">●</span><span>Spring Boot</span><span class="bar"><i style="width:85%"></i></span><span>85</span></div>
+      <div class="row"><span style="color:var(--warn)">◐</span><span>詳細設計の経験</span><span class="bar"><i style="width:60%;background:var(--warn)"></i></span><span>60</span></div>
+      <p style="margin:8px 0 0">尚可：<span class="tag" style="color:var(--ok)">Oracle</span> <span class="tag" style="color:var(--ok)">損保業務</span></p>
+    </div>
+    <figcaption>结果卡片样例（虚构的人和数据）。实际画面在右侧抽屉里显示。</figcaption>
+  </figure>
+</div>
+</section>
+
+<section class="band" id="safe">
+<div class="in two">
+  <div>
+    <h2>不发给 AI 的东西</h2>
+    <table class="stack">
+      <thead><tr><th>信息</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>姓名</td><td>不发送。候选人用 C1、C2… 代替</td></tr>
+        <tr><td>单价、营业备注</td><td>不发送。单价只在第①步用 PHP 比较</td></tr>
+        <tr><td>客户名</td><td>不发送</td></tr>
+        <tr><td>外部简历原文</td><td>匹配时不发送，只发 AI 读取后的经历内容</td></tr>
+      </tbody>
+    </table>
+    <p class="sm mut" style="margin-top:10px">例外：读取案件邮件和外部简历时，原文会发给 AI，与既有的スキルシート导入相同，画面上有提示。</p>
+  </div>
+  <div>
+    <h2>谁能看到什么</h2>
+    <table class="stack">
+      <thead><tr><th>操作</th><th>需要的权限</th></tr></thead>
+      <tbody>
+        <tr><td>打开画面、登记、查找</td><td><code>job_matching.use</code>（营业、管理员）</td></tr>
+        <tr><td>结果里看提案单价、可参与日期、稼働状況</td><td>另需 <code>skill_sheet.manage</code></td></tr>
+      </tbody>
+    </table>
+    <p class="sm mut" style="margin-top:10px">AI 用量：每次读取或查找计 1 次。登记了个人 Gemini key 的人用自己的 key；没有的人用公司共通 key，有每日次数上限。</p>
+  </div>
+</div>
+</section>
+
+<section class="band" id="note">
+<div class="in">
+  <h2>使用时请注意</h2>
+  <div class="grid3">
+    <div><h3>AI 评分只是暂定评价</h3><p class="sm">只根据简历和スキルシート上写的内容判断，实际能力要靠面试确认。画面上也有同样的提示。</p></div>
+    <div><h3>写得越清楚，结果越准</h3><p class="sm">スキルシート里没写的经验，AI 会判为“看不出来”。单价、可参与日期没填的人不会被排除，但也无法按条件筛选。</p></div>
+    <div><h3>Gemini 偶尔会忙</h3><p class="sm">Google 侧过载时会失败。抽屉里会显示原因和「<span class="jp">もう一度探す</span>」，稍等再试即可；原因会记在服务器日志里。</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="common">
+<div class="in">
+  <h2>顺带改进：所有 AI 功能更不容易失败</h2>
+  <p>实测时发现：某些 Gemini 模型在“关闭思考”时会一直不响应，而共通组件 <code>GeminiModelRacer</code> 在最后逐个重试模型时，遇到超时或 503 就直接放弃，不再试下一个模型。</p>
+  <ul class="plain">
+    <li>关闭思考的调用超时后，改为开启思考再试一次。</li>
+    <li>最后的逐个重试里，任何失败都会继续试下一个模型，全部失败才报错。</li>
+    <li>前面的“优先模型”和“并行竞速”两步没改，平时的速度和用量不变；只在出问题时多等一会儿。</li>
+  </ul>
+  <p class="sm mut">这个修正对よつば等其他 AI 功能同样有效。详见要件書 018 的追记。</p>
+</div>
+</section>
+
+<section class="band" id="files">
+<div class="in two">
+  <div>
+    <h2>资料在哪里</h2>
+    <table>
+      <tbody>
+        <tr><td>要件書</td><td><code>docs/03a_要件定義/071_案件マッチング.md</code></td></tr>
+        <tr><td>画面模型图</td><td><code>docs/03b_画面モックアップ/071_案件マッチング.html</code></td></tr>
+        <tr><td>AI 基础的追记</td><td><code>docs/03a_要件定義/018_AI連携基盤.md</code></td></tr>
+        <tr><td>数据库</td><td><code>job_openings</code>・<code>external_resumes</code>・<code>matching_embeddings</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>现在的状态</h2>
+    <ul class="plain">
+      <li>分支 <code>rihaku/xx-resume-project-matching</code>，3 个提交，已 push。</li>
+      <li>后端全量测试 1999 个全部通过（第 3 个提交前）；第 3 个提交跑了匹配相关的 28 个测试。</li>
+      <li>已在浏览器里实际确认 4 个画面和两个方向的匹配。</li>
+      <li class="red">尚未合并到 develop：和最新 develop 有 1 处小冲突（<code>ScreenCreditSeeder.php</code>）待解决。</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+</body>
+</html>

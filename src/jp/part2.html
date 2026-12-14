@@ -1178,11 +1178,65 @@ function importData(file){
    聴解は「日本語の行（行末に空白 2 つ）→ 中国語の行」の組で、### が 1 問。
    一覧 CK・RB は build.sh がフォルダを見て作る。開いている位置は教材ごとに覚える。 */
 const MD_MAIN = "01-113";
-const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
+const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("D/") ? "texts/docs/"+id.slice(2) : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
 const rbName = id => id.slice(2)+" 例文と会話";
+/* 業務資料（texts/docs）。日本語の対訳ではないので、md は見出し・表・箇条書きをそのまま組み、
+   html は元の見た目のまま iframe で見せる（同じオリジンなので高さを中身に合わせる）。 */
+const isDoc = id => id.startsWith("D/");
+const docName = id => (DOCS.find(d=>d[0]===id)||[,id.slice(2)])[1];
+function docMd(src){
+  const L = src.replace(/\r/g,"").split("\n"), out = []; let i = 0, m;
+  const inl = s => esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1");          // リポジトリ内への相対リンクは、ここでは開けないので文字だけ残す
+  const LIST = /^\s*([-*]|\d+\.)\s+(.*)/;
+  while(i < L.length){
+    const l = L[i];
+    if(!l.trim()){ i++; continue; }
+    if(m = l.match(/^(#{1,4})\s+(.*)/)){ const n = m[1].length+1; out.push('<h'+n+'>'+inl(m[2])+'</h'+n+'>'); i++; continue; }
+    if(/^\|/.test(l)){
+      const rows = []; while(i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
+      const cells = r => r.trim().replace(/^\||\|$/g,"").split("|").map(c=>c.trim());
+      const head = rows.length > 1 && /^[\s|:-]+$/.test(rows[1]);
+      out.push('<div class="doc-tbl"><table>' + rows.filter((r,k)=>!(head && k===1)).map((r,k)=>'<tr>' +
+        cells(r).map(c=>head && !k ? '<th>'+inl(c)+'</th>' : '<td>'+inl(c)+'</td>').join("") + '</tr>').join("") + '</table></div>');
+      continue; }
+    if(m = l.match(LIST)){
+      const ol = /\d/.test(m[1]), items = [];
+      while(i < L.length && (m = L[i].match(LIST))){ items.push(m[2]); i++; }
+      out.push((ol?"<ol>":"<ul>") + items.map(x=>'<li>'+inl(x)+'</li>').join("") + (ol?"</ol>":"</ul>")); continue; }
+    const p = []; while(i < L.length && L[i].trim() && !/^(#{1,4}\s|\|)/.test(L[i]) && !LIST.test(L[i])) p.push(L[i++].trim());
+    out.push('<p>'+inl(p.join(""))+'</p>');
+  }
+  return out.join("");
+}
+function vDoc(id){
+  const src = mdSrc(id), html = /\.html$/.test(id);
+  head("対訳", "業務資料 · " + esc(docName(id)));
+  let body;
+  if(html) body = '<iframe class="doc-frame" id="docFrame" src="'+esc(src)+'" title="'+esc(docName(id))+'"></iframe>';
+  else if(MDS[id]) body = '<div class="doc-md">'+MDS[id].html+'</div>';
+  else body = '<div class="empty">'+(mdErrs[id] ? esc(src)+' を読み込めません。'+esc(mdErrs[id]) : '読み込み中…')+'</div>';
+  $("#view").innerHTML = mdDocSel(id) +
+    '<div class="md-nav"><a class="chip" href="'+esc(src)+'" target="_blank" rel="noopener">別のタブで開く ↗</a></div>' + body;
+  $("#mdDoc").onchange = e=>mdDoc(e.target.value);
+  if(!html && !MDS[id] && !mdErrs[id])
+    fetch(src).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })
+      .then(t=>{ MDS[id] = {html:docMd(t)}; if(st.cfg.view==="text" && mdId()===id) vDoc(id); })
+      .catch(e=>{ mdErrs[id] = String(e.message||e); if(st.cfg.view==="text" && mdId()===id) vDoc(id); });
+  const f = $("#docFrame");
+  if(f) f.onload = ()=>{ try{
+      const d = f.contentDocument, th = document.documentElement.getAttribute("data-theme");
+      if(th) d.documentElement.setAttribute("data-theme", th);     // 中身が配色の切り替えに対応していれば合わせる
+      // 枠線の分も足さないと、中にスクロールバーが出る。フォントの読み込みや幅の変化で伸びたら合わせ直す
+      const fit = ()=>{ f.style.height = d.documentElement.scrollHeight + (f.offsetHeight - f.clientHeight) + "px"; };
+      fit(); if(window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
+    }catch(e){} };
+}
+
 const ckName = id => { const [lv, ym] = id.split("/"), [y, m] = ym.split("-"); return lv+" 聴解 "+y+"年"+(+m)+"月"; };
 const MDS = {}, mdErrs = {};
-const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
+const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc) || DOCS.some(d=>d[0]===st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
 const mdPos = id => id===MD_MAIN ? st.cfg.mdSec|0 : (st.cfg.mdPos||{})[id]|0;
 function mdSetPos(id, k){ if(id===MD_MAIN) st.cfg.mdSec=k; else { st.cfg.mdPos = st.cfg.mdPos||{}; st.cfg.mdPos[id]=k; } }
 // HTML はエスケープし、<ruby>/<rt> だけ戻す（<br> は行単位で組むので捨てる）
@@ -1241,10 +1295,12 @@ function mdDocSel(id){
     '<optgroup label="教材">'+opt(MD_MAIN, "01–113 日中対訳")+RB.map(r=>opt(r, rbName(r))).join("")+'</optgroup>' +
     ["N1","N2","N3"].map(lv=>{ const xs = CK.filter(c=>c.startsWith(lv+"/")).sort().reverse();
       return xs.length ? '<optgroup label="'+lv+' 聴解（過去問）">'+xs.map(c=>opt(c, ckName(c))).join("")+'</optgroup>' : ""; }).join("") +
+    (DOCS.length ? '<optgroup label="業務資料">'+DOCS.map(d=>opt(d[0], d[1])).join("")+'</optgroup>' : "") +
     '</select></div>';
 }
 function vText(){
   const id = mdId(), MD = MDS[id], ck = CK.includes(id), rb = RB.includes(id), err = mdErrs[id];
+  if(isDoc(id)) return vDoc(id);
   if(!MD){
     head("対訳", err ? "読み込みに失敗しました" : "読み込み中…");
     $("#view").innerHTML = mdDocSel(id) + '<div class="empty">'+(err ? '<div class="big">'+esc(mdSrc(id))+' を読み込めません。</div><div class="note">'+esc(err)+'</div>' : '読み込み中…')+'</div>';
@@ -1375,7 +1431,7 @@ document.addEventListener("keydown", e=>{
     if(e.code==="ArrowRight"){ e.preventDefault(); go(1); return; }
   }
   if(e.key==="f"||e.key==="F"){ st.cfg.bar=!st.cfg.bar; save(); render(); return; }
-  if(st.cfg.view==="text" && !st._tq && MDS[mdId()]){
+  if(st.cfg.view==="text" && !st._tq && MDS[mdId()] && !isDoc(mdId())){
     const k = mdPos(mdId()), n = MDS[mdId()].secs.length;
     if(e.code==="ArrowLeft" && k>0){ e.preventDefault(); mdOpen(k-1); return; }
     if(e.code==="ArrowRight" && k<n-1){ e.preventDefault(); mdOpen(k+1); return; } }

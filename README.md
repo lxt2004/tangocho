@@ -62,6 +62,12 @@ cd src/jp && python3 choukai_import.py <元のフォルダ> && ./build.sh
 cd src/jp && python3 reibun_import.py <元のフォルダ>/N*例文_转录_振假名_ruby.md && ./build.sh
 ```
 
+## 対訳タブの業務資料
+
+日本語の勉強の合間に読む資料（案件マッチングの要件書・画面モック・解説）。`texts/docs/` に
+`.md` か `.html` を置いて `build.sh` を実行すれば、教材選択の「業務資料」に出る（題は md の `# ` 行、html の `<title>`、並びはファイル名順）。
+md は見出し・表・箇条書きを組んで見せ、html は元の見た目のまま iframe で見せる。
+
 ## データを増やすとき
 
 - 日本語版の語彙：`src/jp/wNN.js`（自己完結形式）に追記 → `python3 wcheck.py w*.js`
