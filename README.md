@@ -59,9 +59,10 @@ cd src/jp && python3 choukai_import.py <元のフォルダ> && ./build.sh
 同じ教材選択に N1・N2・N3 の「例文と会話」（各 120 組）もある。`texts/reibun/N2.md` の形で、
 元の `N2例文_转录_振假名_ruby.md` を `reibun_import.py` で 01–113 と同じ JP:/CN: 形式に組み直したもの。
 会話は日本語と中国語を 1 行ずつ組にする（折り返し行はつなぎ、「中譯」の見出しは捨てる）。
+各組の文法名と意味は `src/jp/n1_bunpou_mei.txt`〜`n3_bunpou_mei.txt`（再生リスト「Ｎ１〜Ｎ３文法一覧」と同じ並び）にあり、`bunpou_mei.py` が見出しに付ける。
 
 ```bash
-cd src/jp && python3 reibun_import.py <元のフォルダ>/N*例文_转录_振假名_ruby.md && ./build.sh
+cd src/jp && python3 reibun_import.py <元のフォルダ>/N*例文_转录_振假名_ruby.md && python3 bunpou_mei.py && ./build.sh
 ```
 
 N4・N5 は自作の「文法と例文」（120 項目・119 項目、会話なし。例文は 2 つ以上で、語・形・用法が複数ある項目はその分だけ並べる）。項目と順番は YouTube 再生リスト「Ｎ４文法一覧」「Ｎ５文法一覧」（出口日語）に合わせてある。`src/jp/n4_bunpou.txt`・`n5_bunpou.txt` が正本で、
