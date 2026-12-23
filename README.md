@@ -64,11 +64,11 @@ cd src/jp && python3 choukai_import.py <元のフォルダ> && ./build.sh
 cd src/jp && python3 reibun_import.py <元のフォルダ>/N*例文_转录_振假名_ruby.md && ./build.sh
 ```
 
-N4 だけは自作の「文法と例文」（121 項目・各 2 例文、会話なし）。`src/jp/n4_bunpou.txt` が正本で、
-`n4_build.py` がふりがな漏れなどを検査して `texts/reibun/N4.md` を作る。
+N4・N5 は自作の「文法と例文」（121 項目・101 項目、各 2 例文、会話なし）。`src/jp/n4_bunpou.txt`・`n5_bunpou.txt` が正本で、
+`bunpou_build.py` がふりがな漏れなどを検査して `texts/reibun/N4.md`・`N5.md` を作る。
 
 ```bash
-cd src/jp && python3 n4_build.py && ./build.sh
+cd src/jp && python3 bunpou_build.py && ./build.sh
 ```
 
 ## データを増やすとき

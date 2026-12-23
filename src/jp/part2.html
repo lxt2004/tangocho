@@ -1179,7 +1179,8 @@ function importData(file){
    一覧 CK・RB は build.sh がフォルダを見て作る。開いている位置は教材ごとに覚える。 */
 const MD_MAIN = "01-113";
 const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
-const rbName = id => id.slice(2)+(id==="R/N4" ? " 文法と例文" : " 例文と会話");   // N4 は自作で、会話はない（n4_build.py）
+const rbOwn = id => id==="R/N4" || id==="R/N5";      // 自作の文法と例文。会話はない（bunpou_build.py）
+const rbName = id => id.slice(2)+(rbOwn(id) ? " 文法と例文" : " 例文と会話");
 const ckName = id => { const [lv, ym] = id.split("/"), [y, m] = ym.split("-"); return lv+" 聴解 "+y+"年"+(+m)+"月"; };
 const MDS = {}, mdErrs = {};
 const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
@@ -1255,7 +1256,7 @@ function vText(){
   let i = Math.min(Math.max(0, mdPos(id)), secs.length-1);
   const nLines = secs.reduce((a,s)=>a+s.paras.reduce((b,p)=>b+p.filter(l=>l.t==="jp").length,0),0);
   const label = s => s.name + (s.ts ? "　"+s.ts : "");
-  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : rb ? rbName(id)+" · "+secs.length+(id==="R/N4" ? " 項目" : " 組") : secs.length+" 課")+" · 日本語 "+nLines+" 行",
+  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : rb ? rbName(id)+" · "+secs.length+(rbOwn(id) ? " 項目" : " 組") : secs.length+" 課")+" · 日本語 "+nLines+" 行",
     '<div class="md-grid">'+secs.map((s,k)=>'<button class="chip" data-mdsec="'+k+'" aria-pressed="'+(!q&&k===i)+'" title="'+esc(label(s))+'">'+esc(s.chip||k+1)+'</button>').join("")+'</div>',
     lvChips().replace(/<button class="chip" data-lv[^]*?<\/button>/g,""));
   const nav = '<div class="md-nav">' +

@@ -406,7 +406,7 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
   <div id="banner" hidden></div>
 </div>
 <script>
-const VER="v13";
+const VER="v14";
 const VOCAB=[],GRAM=[],SPK=[];
 let _c="",_L="",_i=0,F=[];
 const P=s=>s.replace(/[（(][^）)]*[）)]/g,"");
@@ -430,7 +430,7 @@ const S={push:a=>SPK.push({_t:"S",jp:a[0],zh:a[1],note:a[2]||"",f:F[_i],lv:+_L[_
 const GW={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:P(a[2]),exc:a[3],note:a[4],f:a[2],lv:a[5],cat:_c})};
 const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0],lv:a[3],cat:_c})};
 const CK=["N1/2010-07","N1/2010-12","N1/2011-07","N1/2011-12","N1/2012-07","N1/2012-12","N1/2013-07","N1/2013-12","N1/2014-07","N1/2014-12","N1/2015-07","N1/2015-12","N1/2016-07","N1/2016-12","N1/2017-07","N1/2017-12","N1/2018-07","N1/2018-12","N1/2019-07","N1/2019-12","N1/2020-12","N1/2021-07","N1/2021-12","N1/2022-07","N1/2022-12","N1/2023-07","N1/2023-12","N1/2024-07","N1/2024-12","N1/2025-07","N1/2025-12","N1/2026-07","N2/2010-07","N2/2010-12","N2/2011-07","N2/2011-12","N2/2012-07","N2/2012-12","N2/2013-07","N2/2013-12","N2/2014-07","N2/2014-12","N2/2015-07","N2/2015-12","N2/2016-07","N2/2016-12","N2/2017-07","N2/2017-12","N2/2018-07","N2/2018-12","N2/2019-07","N2/2019-12","N2/2020-12","N2/2021-07","N2/2021-12","N2/2022-07","N2/2022-12","N2/2023-07","N2/2023-12","N2/2024-07","N2/2024-12","N2/2025-07","N2/2025-12","N2/2026-07","N3/2010-07","N3/2010-12","N3/2011-07","N3/2011-12","N3/2012-07","N3/2012-12","N3/2013-07","N3/2013-12","N3/2014-07","N3/2014-12","N3/2015-07","N3/2015-12","N3/2016-07","N3/2016-12","N3/2017-07","N3/2017-12","N3/2018-07","N3/2018-12","N3/2019-07","N3/2019-12","N3/2020-12","N3/2021-07","N3/2021-12","N3/2022-07","N3/2022-12","N3/2023-07","N3/2023-12","N3/2024-07","N3/2024-12","N3/2025-07","N3/2025-12","N3/2026-07"];
-const RB=["R/N1","R/N2","R/N3","R/N4"];
+const RB=["R/N1","R/N2","R/N3","R/N4","R/N5"];
 _c="動詞・自他ペア";
 W.push(["上がる","あがる","上升；提高〈自〉","給料(きゅうりょう)が上(あ)がった。","工资涨了。",3]);
 W.push(["上げる","あげる","提高；举起〈他〉","品質(ひんしつ)を上(あ)げたい。","想提高质量。",3]);
@@ -6705,7 +6705,8 @@ function bindSync(){
    一覧 CK・RB は build.sh がフォルダを見て作る。開いている位置は教材ごとに覚える。 */
 const MD_MAIN = "01-113";
 const mdSrc = id => id===MD_MAIN ? "texts/01-113.md" : id.startsWith("R/") ? "texts/reibun/"+id.slice(2)+".md" : "texts/choukai/"+id+".md";
-const rbName = id => id.slice(2)+(id==="R/N4" ? " 文法と例文" : " 例文と会話");   // N4 は自作で、会話はない（n4_build.py）
+const rbOwn = id => id==="R/N4" || id==="R/N5";      // 自作の文法と例文。会話はない（bunpou_build.py）
+const rbName = id => id.slice(2)+(rbOwn(id) ? " 文法と例文" : " 例文と会話");
 const ckName = id => { const [lv, ym] = id.split("/"), [y, m] = ym.split("-"); return lv+" 聴解 "+y+"年"+(+m)+"月"; };
 const MDS = {}, mdErrs = {};
 const mdId = () => (st.cfg.mdDoc===MD_MAIN || CK.includes(st.cfg.mdDoc) || RB.includes(st.cfg.mdDoc)) ? st.cfg.mdDoc : MD_MAIN;
@@ -6781,7 +6782,7 @@ function vText(){
   let i = Math.min(Math.max(0, mdPos(id)), secs.length-1);
   const nLines = secs.reduce((a,s)=>a+s.paras.reduce((b,p)=>b+p.filter(l=>l.t==="jp").length,0),0);
   const label = s => s.name + (s.ts ? "　"+s.ts : "");
-  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : rb ? rbName(id)+" · "+secs.length+(id==="R/N4" ? " 項目" : " 組") : secs.length+" 課")+" · 日本語 "+nLines+" 行",
+  head("対訳", (ck ? ckName(id)+" · "+secs.filter(s=>/番$/.test(s.name)).length+" 問" : rb ? rbName(id)+" · "+secs.length+(rbOwn(id) ? " 項目" : " 組") : secs.length+" 課")+" · 日本語 "+nLines+" 行",
     '<div class="md-grid">'+secs.map((s,k)=>'<button class="chip" data-mdsec="'+k+'" aria-pressed="'+(!q&&k===i)+'" title="'+esc(label(s))+'">'+esc(s.chip||k+1)+'</button>').join("")+'</div>',
     lvChips().replace(/<button class="chip" data-lv[^]*?<\/button>/g,""));
   const nav = '<div class="md-nav">' +
