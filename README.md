@@ -64,7 +64,7 @@ cd src/jp && python3 choukai_import.py <元のフォルダ> && ./build.sh
 cd src/jp && python3 reibun_import.py <元のフォルダ>/N*例文_转录_振假名_ruby.md && ./build.sh
 ```
 
-N4・N5 は自作の「文法と例文」（120 項目・119 項目、各 2 例文、会話なし）。項目と順番は YouTube 再生リスト「Ｎ４文法一覧」「Ｎ５文法一覧」（出口日語）に合わせてある。`src/jp/n4_bunpou.txt`・`n5_bunpou.txt` が正本で、
+N4・N5 は自作の「文法と例文」（120 項目・119 項目、会話なし。例文は 2 つ以上で、語・形・用法が複数ある項目はその分だけ並べる）。項目と順番は YouTube 再生リスト「Ｎ４文法一覧」「Ｎ５文法一覧」（出口日語）に合わせてある。`src/jp/n4_bunpou.txt`・`n5_bunpou.txt` が正本で、
 `bunpou_build.py` がふりがな漏れなどを検査して `texts/reibun/N4.md`・`N5.md` を作る。
 
 ```bash
