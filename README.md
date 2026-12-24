@@ -1,28 +1,25 @@
-# 単語帳（2つのアプリ）ほか
+# 藍の単語帳ほか
 
 | ページ | URL | 中身 |
 |---|---|---|
 | 藍の単語帳（日本語 / JLPT） | `/tangocho/` | 語彙 3041・文法 320・会話 608 |
-| 英単語ノート（高校入試 英語） | `/tangocho/en/` | 語彙 690・熟語 160・例文 70 |
 | AI 小組 講解資料 | `/tangocho/ai/` | 案件マッチングの解説・要件書・画面モック（元のファイルのまま） |
 | lab | `/tangocho/lab/` | 日语学习方案（`lab/日语学习方案.md` を元のまま置き、index.html が整形して表示） |
 | 五目並べ | `/tangocho/game/` | 1 画面で 2 人で遊ぶ。Blazor WebAssembly |
 | ホーム | `/tangocho/home/` | 上の全ページへのリンク。ページを足したら `home/index.html` にも足す |
 
-単語帳の2つは単一ページアプリ。全例文にふりがな、三段階のレベル分け、間隔反復（SRS）、
+単語帳は単一ページアプリ。全例文にふりがな、三段階のレベル分け、間隔反復（SRS）、
 音声読み上げ、小試験、しおり、毎日のノルマ・連続日数・バッジを備える。
-日本語版は語彙・文法・会話の三つとも**カードを 1 枚ずつ**出す作りで、
+語彙・文法・会話の三つとも**カードを 1 枚ずつ**出す作りで、
 一覧は探すとき用に残してある（種類ごとに「前回の続き」を覚える）。
 
 ## 構成
 
 ```
-/                     ← GitHub Pages の公開ルート（日本語版）
+/                     ← GitHub Pages の公開ルート（単語帳）
   index.html          ビルド成果物
   sw.js  manifest  icons
-  en/                 英語版（同じ構成）
-  src/jp/             日本語版のソース
-  src/en/             英語版のソース
+  src/jp/             単語帳のソース
 ```
 
 `src/` 以下がソースの正本。ルートの `index.html` などはそこからビルドした成果物で、
@@ -32,7 +29,6 @@
 
 ```bash
 cd src/jp && ./build.sh     # → /index.html
-cd src/en && ./build.sh     # → /en/index.html
 cd src/game && ./build.sh   # → /game/（.NET SDK 11）
 ```
 
@@ -66,10 +62,9 @@ cd src/jp && python3 bunpou_build.py && ./build.sh
 
 ## データを増やすとき
 
-- 日本語版の語彙：`src/jp/wNN.js`（自己完結形式）に追記 → `python3 wcheck.py w*.js`
-- 日本語版の文法：`src/jp/gwNN.js`（`GW.push`）に追記 → `python3 gscheck.py gw*.js`
-- 日本語版の会話：`src/jp/swNN.js`（`SW.push`）に追記 → `python3 gscheck.py sw*.js`
-- 英語版：`src/en/` の `eNN.js` / `pNN.js` / `s01.js` に追記 → `python3 wcheck.py e0*.js p0*.js s01.js`
+- 語彙：`src/jp/wNN.js`（自己完結形式）に追記 → `python3 wcheck.py w*.js`
+- 文法：`src/jp/gwNN.js`（`GW.push`）に追記 → `python3 gscheck.py gw*.js`
+- 会話：`src/jp/swNN.js`（`SW.push`）に追記 → `python3 gscheck.py sw*.js`
 - **注音の打ち間違い**は `python3 rcheck.py gw*.js sw*.js` で既存 3041 語の読みと突き合わせる
 - 検査は 字段数・レベル・ふりがな網羅・括弧の衝突・全体重複・想定外の文字体系 を見る。
   **0 件になるまで直す**
@@ -84,15 +79,14 @@ cd src/jp && python3 bunpou_build.py && ./build.sh
   そういう語を新しく足したときは `YOMI` にも足す
 - 旧形式（`gN.js` + `fgN.js` + `lv.js` の「同序等長」3ファイル）はそのまま動くが、
   追加は自己完結形式（`GW` / `SW`）だけを使う。SPEC の数字を触る必要がない
-- 学習記録は localStorage。オリジン単位なので保存キーを分けてある
-  （`ai-no-tangocho/v1` / `eitango-note/v1`）
+- 学習記録は localStorage（キー `ai-no-tangocho/v1`）
 
 ## 端末間の同期
 
 学習記録を Supabase に置いて、iPhone と PC で共有できる。同期の処理は `src/sync.js` に
-まとめてあり、両方の `build.sh` が `part2.html` の `/*__SYNC__*/` の位置に差し込む。
+まとめてあり、`src/jp/build.sh` が `part2.html` の `/*__SYNC__*/` の位置に差し込む。
 `src/sync.js` の `SB_URL` / `SB_KEY` が空のあいだは何もしない（いままでどおり端末内だけ）。
-2つのアプリは同じテーブルを使い、`app` 列（＝保存キー `LS`）で行を分ける。
+行は `app` 列（＝保存キー `LS`）で分ける。
 
 1. Supabase でプロジェクトを作り、SQL Editor で次を実行する
 
@@ -128,7 +122,7 @@ cd src/jp && python3 bunpou_build.py && ./build.sh
 画面右上のバーに `v5` のような版が出る。GitHub Pages に出ている版と手元で開いた版を
 見くらべれば、新しいものを掴めているか（＝キャッシュから古い版が出ていないか）が分かる。
 
-正本は各アプリの `sw.js` のキャッシュ名（`tangocho-jp-v5` / `tangocho-en-v4`）で、
+正本は `sw.js` のキャッシュ名（`tangocho-jp-v5` など）で、
 `build.sh` がそこから読んで `const VER` として埋め込む。**公開するときは sw.js の番号を
 1つ上げてからビルドする**。番号を上げると古いキャッシュが捨てられ、開いている端末には
 「新しい版があります。」の帯が出る。
