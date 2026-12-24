@@ -129,14 +129,6 @@ h1{font-family:var(--jp);font-weight:600;font-size:1.3125rem;margin:0;letter-spa
 .ex-jp{font-family:var(--jp);font-size:1.25rem;line-height:1.75}
 .ex-zh{font-family:"Noto Sans SC",var(--ui);font-size:0.9062rem;color:var(--ink2);margin-top:5px}
 .hint{margin-top:16px;font-size:0.7812rem;color:var(--ink3);font-family:var(--mono)}
-/* 文法カードの「接続」・会話カードの注釈 */
-.conn{margin-top:12px;padding:8px 12px;border-left:2px solid var(--rule);
-  font-size:0.8125rem;color:var(--ink2);background:var(--surface);border-radius:0 7px 7px 0}
-/* 会話カードの本文。1 文まるごとなので単語より小さく、行間を広く */
-.q.spk-q{font-size:clamp(1.3rem,4.2vw,1.95rem);line-height:1.75;font-weight:500}
-[data-furi="on"] .q.spk-q{line-height:2.1}
-.no-tag{font-family:var(--mono);font-size:0.625rem;color:var(--accent);
-  border:1px solid var(--accent);border-radius:3px;padding:0 5px}
 .lapse{font-family:var(--mono);font-size:0.625rem;color:var(--bad);
   border:1px solid var(--bad);border-radius:3px;padding:0 5px}
 /* 対になる自動詞／他動詞。片方だけ覚えても使えないので並べて出す */
@@ -182,18 +174,6 @@ kbd{display:inline-block;font-family:var(--mono);font-size:0.625rem;line-height:
 .empty-btns{margin-top:22px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 
 /* ---------- lists ---------- */
-.row.num{grid-template-columns:auto 1fr auto}
-.no{font-family:var(--mono);font-size:0.6875rem;color:var(--ink3);min-width:3.1em;
-  text-align:right;padding:4px 10px 0 0;line-height:1.4;border:0;background:none;
-  align-self:start;transition:.15s}
-.no:hover{color:var(--accent)}
-.no.on{color:var(--onAccent);background:var(--accent);border-radius:5px;
-  padding:2px 6px;margin-right:10px;min-width:0;font-weight:600;align-self:start}
-.chips.scene{margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--rule2)}
-.resume{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:10px 14px;
-  border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:8px;
-  background:var(--surface);font-size:0.8125rem;color:var(--ink2)}
-.resume b{font-family:var(--mono);color:var(--accent)}
 .rows{display:flex;flex-direction:column;gap:0;margin-top:6px}
 .row{border-bottom:1px solid var(--rule2);padding:16px 2px;display:grid;
   grid-template-columns:1fr auto;gap:12px;align-items:start}
