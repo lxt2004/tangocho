@@ -3,6 +3,7 @@
 | ページ | URL | 中身 |
 |---|---|---|
 | 藍の単語帳（日本語 / JLPT） | `/tangocho/` | 語彙 3041・文法 320・会話 608 |
+| 文法模試 | `/tangocho/moshi/` | N5〜N1 の文法 599 項目・1198 問。練習・模擬試験・復習。Blazor WebAssembly |
 | AI 小組 講解資料 | `/tangocho/ai/` | 案件マッチングの解説・要件書・画面モック（元のファイルのまま） |
 | lab | `/tangocho/lab/` | 日语学习方案（`lab/日语学习方案.md` を元のまま置き、index.html が整形して表示） |
 | 五目並べ | `/tangocho/game/` | 1 画面で 2 人で遊ぶ。Blazor WebAssembly |
@@ -30,7 +31,14 @@
 ```bash
 cd src/jp && ./build.sh     # → /index.html
 cd src/game && ./build.sh   # → /game/（.NET SDK 11）
+cd src/moshi && ./build.sh  # → /moshi/（.NET SDK 11。先に問題を検査し、誤りがあれば止まる）
 ```
+
+## 文法模試の問題
+
+`src/moshi/q/N3_a.txt`（1〜60）・`N3_b.txt`（61〜）などが正本で、書式は `src/moshi/q_build.py` の冒頭にある。
+文法名と意味は `texts/reibun/N?.md` から取る。問題文・解説は AI が書き、別の AI が答えを見ずに解いて点検した。
+画面に出る番号 `N3-11-f` は N3 の 11 番の空所補充、`-o` は並べ替え。直したら `build.sh` を実行する。
 
 ## 対訳タブの聴解（JLPT 過去問）
 

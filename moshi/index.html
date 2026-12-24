@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>文法模試 语法模拟考试</title>
+<base href="./">
+<link rel="icon" href="../icon-192.png">
+<script type="importmap">{
+  "imports": {
+    "./_framework/dotnet.native.js": "./_framework/dotnet.native.gyn70opcq7.js",
+    "./_framework/dotnet.js": "./_framework/dotnet.ojohwrf5wb.js",
+    "./_framework/dotnet.runtime.js": "./_framework/dotnet.runtime.uyfhwbfd13.js"
+  },
+  "scopes": {},
+  "integrity": {
+    "./_framework/dotnet.js": "sha256-fM1K1Tj6gnKeXYNfRdj6nPeFZD/u4l/vuSUiwRefO3Y=",
+    "./_framework/dotnet.native.gyn70opcq7.js": "sha256-CGXO5wJDgp4QyoSfSYv0JaZ1uC6L0dqruBFTPjXyxRc=",
+    "./_framework/dotnet.native.js": "sha256-CGXO5wJDgp4QyoSfSYv0JaZ1uC6L0dqruBFTPjXyxRc=",
+    "./_framework/dotnet.ojohwrf5wb.js": "sha256-fM1K1Tj6gnKeXYNfRdj6nPeFZD/u4l/vuSUiwRefO3Y=",
+    "./_framework/dotnet.runtime.js": "sha256-FsddKLA9kAdfVKI0lZFago0rrc/gNe0yrVtP7+D/qN0=",
+    "./_framework/dotnet.runtime.uyfhwbfd13.js": "sha256-FsddKLA9kAdfVKI0lZFago0rrc/gNe0yrVtP7+D/qN0="
+  }
+}</script>
+<style>
+  :root { color-scheme: light dark; --ac: #2f6f9f; --ok: #2e8b57; --ng: #d0483c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans SC", Meiryo, sans-serif; }
+  #app { max-width: 680px; margin: 0 auto; padding: 14px 12px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+  h1 { font-size: 21px; margin: 0; } h1 small, h2 small { font-size: 13px; font-weight: 400; opacity: .7; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  header a, button.link { font: inherit; font-size: 14px; color: inherit; background: none; border: 0; padding: 4px; text-decoration: underline; cursor: pointer; flex: none; }
+  section { border: 1px solid #8884; border-radius: 12px; padding: 14px; margin: 12px 0; }
+  button { padding: 9px 10px; font: inherit; font-size: 14px; line-height: 1.4; color: inherit; background: #8882; border: 1px solid #8886; border-radius: 10px; cursor: pointer; }
+  button small { display: block; font-size: 12px; opacity: .75; }
+  button.main, button.on { background: color-mix(in srgb, var(--ac) 20%, transparent); border-color: var(--ac); }
+  button:disabled { cursor: default; } .row button:disabled { opacity: .4; }
+  .wide { width: 100%; font-size: 16px; }
+  .tabs, .row { display: flex; gap: 8px; } .tabs button, .row button { flex: 1; min-width: 0; } .row { margin: 8px 0; }
+  .foot { margin: 16px 0; } .foot button { font-size: 16px; padding: 12px; }
+  .note { font-size: 13px; opacity: .8; margin: 8px 0; } .good { color: var(--ok); } .bad { color: var(--ng); }
+  .bar { height: 8px; border-radius: 4px; background: #8883; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--ac); }
+  .log { margin: 6px 0 0; font-size: 14px; } .flags { overflow-wrap: anywhere; font-size: 14px; margin: 0; }
+  .weak { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; width: 100%; margin: 6px 0; text-align: left; } .weak small { flex: 1; } .weak b { margin-left: auto; }
+  .meta { display: flex; justify-content: space-between; font-size: 14px; }
+  .kind { font-size: 13px; opacity: .75; margin: 10px 0 4px; }
+  .text { font-size: 20px; line-height: 2.2; margin: 0 0 14px; }
+  .blank, .slot { display: inline-block; min-width: 3em; margin: 0 4px; padding: 0 6px; border-bottom: 2px solid var(--ac); text-align: center; line-height: 1.9; }
+  .slot { background: #8881; } .slot.ng { border-color: var(--ng); } .yours { font-size: 15px; line-height: 2.2; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choices button { position: relative; font-size: 18px; line-height: 1.9; padding: 8px 22px; } .choices button.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 20%, transparent); }
+  .choices button.ng { border-color: var(--ng); background: color-mix(in srgb, var(--ng) 18%, transparent); } .choices i { position: absolute; left: 7px; top: 3px; font: 700 13px sans-serif; color: var(--ac); }
+  .exp { border-left: 4px solid #8885; padding: 2px 0 2px 12px; margin: 14px 0; font-size: 15px; } .exp p { margin: 6px 0; } .exp ul { padding-left: 1.2em; margin: 6px 0; } .exp li { margin: 6px 0; }
+  .ex { background: #8881; border-radius: 10px; padding: 4px 12px; font-size: 16px; line-height: 2; } .ex small { opacity: .8; }
+  .map { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; } .map button { padding: 5px 0; font-size: 13px; } .map .done { background: color-mix(in srgb, var(--ac) 25%, transparent); } .map .cur { outline: 2px solid var(--ac); }
+  .score { text-align: center; margin: 16px 0; font-size: 20px; } .score b { font-size: 44px; }
+  .res { border-top: 1px solid #8884; padding: 8px 0; } .res summary { cursor: pointer; }
+  rt { font-size: 11px; user-select: none; -webkit-user-select: none; } .nofuri rt { display: none; }
+  @media (max-width: 420px) { .tabs { gap: 4px; } .tabs button { padding: 8px 2px; } .row button { font-size: 13px; padding: 9px 4px; } .foot button { font-size: 16px; } .choices button { font-size: 16px; } }
+  #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; padding: 12px; background: #ffe9a8; color: #222; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"><p>読み込み中… 加载中…</p></div>
+<div id="blazor-error-ui">エラーが起きました。出错了。 <a href="" class="reload">再読み込み 重新加载</a></div>
+<noscript>JavaScript を有効にしてください。请启用 JavaScript。</noscript>
+<script src="_framework/blazor.webassembly.js?v=561e6e6f"></script>
+</body>
+</html>

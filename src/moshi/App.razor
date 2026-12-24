@@ -1,0 +1,287 @@
+@implements IDisposable
+@using System.Text.Json
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@inject HttpClient Http
+
+<div class="@(prog.Furi ? "" : "nofuri")">
+<header>
+    <h1>文法模試 <small>语法模拟考试</small></h1>
+    <span>
+        <button class="link" @onclick="ToggleFuri">ふりがな @(prog.Furi ? "ON" : "OFF")</button>
+        @if (view != View.Home) { <button class="link" @onclick="GoHome">やめる 退出</button> }
+        else { <a href="../home/">ホーム 主页</a> }
+    </span>
+</header>
+
+@if (error is not null) { <p class="note bad">@error <button @onclick="() => SetLevel(prog.Level)">もう一度 重试</button></p> }
+
+@switch (view)
+{
+    case View.Home:
+        <div class="tabs">
+            @foreach (var lv in Levels)
+            {
+                var t = prog.Total(lv);
+                <button class="@(lv == prog.Level ? "on" : "")" @onclick="() => SetLevel(lv)"><b>@lv</b><small>@(t.all == 0 ? "未着手" : $"{100 * t.ok / t.all}%")</small></button>
+            }
+        </div>
+        @if (data is null) { if (error is null) { <p class="note">読み込み中… 加载中…</p> } }
+        else
+        {
+            var left = Picker.Pool(data, prog, null, Source.New, rnd).Count;
+            var all = data.Items.Count * 2;
+            <section>
+                <h2>練習 <small>练习（做一题看一题解析）</small></h2>
+                <div class="row">
+                    @Opt("全部 全部题型", kind is null, () => kind = null)
+                    @Opt("空所補充 填空", kind == Kind.Fill, () => kind = Kind.Fill)
+                    @Opt("並べ替え 排序", kind == Kind.Order, () => kind = Kind.Order)
+                </div>
+                <div class="row">
+                    @foreach (var (s, name) in new[] { (Source.Any, "ランダム 随机"), (Source.New, "未出題 没做过"), (Source.Review, "復習 错题") })
+                    {
+                        var n = Picker.Pool(data, prog, kind, s, rnd).Count;
+                        <button disabled="@(n == 0)" @onclick="() => StartPractice(s)">@name<small>@n 問</small></button>
+                    }
+                </div>
+                <p class="note">1 回 10 問。間違えた問題は、続けて 2 回正解すると復習から外れます。<br>每次 10 题。做错的题连续答对 2 次后移出错题。</p>
+                <div class="bar"><i style="width:@(100 * (all - left) / all)%"></i></div>
+                <p class="note">@data.Level：@(all - left) / @all 問に挑戦済み 已做</p>
+            </section>
+            <section>
+                <h2>模擬試験 <small>模拟考试</small></h2>
+                <button class="main wide" @onclick="StartExam">@data.Level の試験を始める 开始考试<small>空所補充 @Picker.ExamFill 問 ＋ 並べ替え @Picker.ExamOrder 問・@Picker.ExamMinutes 分</small></button>
+                @foreach (var e in prog.Exams.Where(e => e.Level == data.Level).Reverse().Take(5))
+                {
+                    <p class="log">@e.Date　<b>@e.Ok / @e.All</b>　@(e.Sec / 60)分@(e.Sec % 60)秒</p>
+                }
+            </section>
+            var weak = prog.Weak(data);
+            @if (weak.Count > 0)
+            {
+                <section>
+                    <h2>苦手な文法 <small>薄弱语法</small></h2>
+                    @foreach (var (item, ok, ng) in weak.Take(10))
+                    {
+                        <button class="weak" @onclick="() => StartItem(item.No)"><span>@item.No.ToString("00") @item.Title</span><small>@item.Mean</small><b>@(100 * ok / (ok + ng))%</b></button>
+                    }
+                </section>
+            }
+            @if (prog.Flags.Count > 0)
+            {
+                <section>
+                    <h2>おかしいと印を付けた問題 <small>标记为有问题的题</small></h2>
+                    <p class="flags">@string.Join("、", prog.Flags)</p>
+                    <p class="note">この番号を伝えれば直せます。把这些编号告诉制作者即可修正。</p>
+                </section>
+            }
+            <p class="note">問題文・解説は AI が作成し、別の AI が答えを見ずに解いて確認したものです。<br>题目和解析由 AI 编写，并由另外的 AI 在不看答案的情况下试做核对。</p>
+        }
+        break;
+
+    case View.Quiz:
+        var q = qs[pos];
+        <div class="meta">
+            <span>@q.Level　@(pos + 1) / @qs.Count</span>
+            @if (exam) { <b class="@(LeftSec < 60 ? "bad" : "")">残り @(LeftSec / 60):@((LeftSec % 60).ToString("00"))</b> }
+            else { <span>@q.Id</span> }
+        </div>
+        @QuestionView(q, !shown)
+        @if (shown) { @Explain(q) }
+        <div class="row foot">
+            @if (exam)
+            {
+                <button disabled="@(pos == 0)" @onclick="() => pos--">← 前へ</button>
+                @if (pos < qs.Count - 1) { <button class="main" @onclick="() => pos++">次へ →</button> }
+                else { <button class="main" @onclick="AskFinish">採点する 交卷</button> }
+            }
+            else if (!shown) { <button class="main" disabled="@(!q.IsAnswered)" @onclick="Answer">答え合わせ 看答案</button> }
+            else { <button class="main" @onclick="Next">@(pos < qs.Count - 1 ? "次の問題 下一题" : "結果を見る 看结果")</button> }
+        </div>
+        @if (exam)
+        {
+            <div class="map">@for (var i = 0; i < qs.Count; i++) { var k = i; <button class="@(k == pos ? "cur" : "") @(qs[k].IsAnswered ? "done" : "")" @onclick="() => pos = k">@(k + 1)</button> }</div>
+            @if (confirm) { <p class="note bad">まだ答えていない問題が @qs.Count(x => !x.IsAnswered) 問あります。还有题没做。 <button @onclick="Finish">このまま採点 直接交卷</button></p> }
+        }
+        break;
+
+    case View.Result:
+        var score = qs.Count(x => x.IsCorrect);
+        <p class="score"><b>@score</b> / @qs.Count<small>@(exam ? $"　{usedSec / 60}分{usedSec % 60}秒" : "")</small></p>
+        <div class="row foot"><button class="main" @onclick="GoHome">もどる 返回</button></div>
+        @for (var i = 0; i < qs.Count; i++)
+        {
+            var x = qs[i];
+            <details class="res">
+                <summary><b class="@(x.IsCorrect ? "good" : "bad")">@(x.IsCorrect ? "○" : "×")</b> @(i + 1). @x.Item.Title</summary>
+                @QuestionView(x, false)
+                @Explain(x)
+            </details>
+        }
+        break;
+}
+</div>
+
+@code {
+    enum View { Home, Quiz, Result }
+    static readonly string[] Levels = ["N5", "N4", "N3", "N2", "N1"];
+    const string Key = "tangocho-moshi-v1";
+
+    readonly Random rnd = new();
+    readonly Dictionary<string, LevelData> cache = [];
+    readonly Dictionary<string, string> texts = [];
+    readonly HashSet<string> open = [];
+    Progress prog = new();
+    LevelData? data;
+    string? error;
+    View view = View.Home;
+    Kind? kind;
+    List<Question> qs = [];
+    int pos, usedSec;
+    bool shown, exam, confirm;
+    DateTime started;
+    Timer? timer;
+
+    int LeftSec => Math.Max(0, Picker.ExamMinutes * 60 - (int)(DateTime.UtcNow - started).TotalSeconds);
+    static MarkupString M(string s) => new(s);
+
+    RenderFragment Opt(string name, bool on, Action set) => @<button class="@(on ? "on" : "")" @onclick="() => { set(); StateHasChanged(); }">@name</button>;
+
+    RenderFragment QuestionView(Question q, bool can) => @<div class="q">
+        @if (q.Kind == Kind.Fill)
+        {
+            var parts = q.Item.Fill.Q.Split("【】");
+            <p class="kind">【　】に入るものを選ぶ　选出适合填入的一项</p>
+            <p class="text">@M(Html.Ruby(parts[0]))<span class="blank">@(can || !q.IsAnswered ? M("　　　") : M(Html.Ruby(q.Text(0))))</span>@M(Html.Ruby(parts[1]))</p>
+        }
+        else
+        {
+            var s = q.Item.Order.S;
+            <p class="kind">4 つを正しい順に並べる　按正确顺序点选</p>
+            <p class="text">@M(Html.Ruby(s[0]))@for (var i = 0; i < 4; i++) { <span class="slot">@(can ? (i < q.Picked.Count ? M(Html.Ruby(q.Text(q.Picked[i]))) : M($"{i + 1}")) : M(Html.Ruby(q.Text(i))))</span> }@M(Html.Ruby(s[5]))</p>
+            @if (!can && !q.IsCorrect && q.Picked.Count > 0)
+            {
+                <p class="yours">あなたの答え 你的答案：@foreach (var i in q.Picked) { <span class="slot ng">@M(Html.Ruby(q.Text(i)))</span> }</p>
+            }
+        }
+        @if (can || q.Kind == Kind.Fill)
+        {
+            <div class="choices">
+                @foreach (var c in q.Choices)
+                {
+                    var on = q.Picked.Contains(c);
+                    <button disabled="@(!can)" class="@(can ? (on ? "on" : "") : c == 0 ? "ok" : on ? "ng" : "")" @onclick="() => q.Pick(c)">
+                        @M(Html.Ruby(q.Text(c)))@if (can && on && q.Kind == Kind.Order) { <i>@(q.Picked.IndexOf(c) + 1)</i> }
+                    </button>
+                }
+            </div>
+        }
+    </div>;
+
+    RenderFragment Explain(Question q) => @<div class="exp">
+        <p class="@(q.IsCorrect ? "good" : "bad")"><b>@(q.IsCorrect ? "○ 正解 正确" : q.IsAnswered ? "× 不正解 错误" : "× 無回答 未作答")</b></p>
+        <p>@(q.Kind == Kind.Fill ? q.Item.Fill.T : q.Item.Order.T)</p>
+        <p><b>@q.Item.Title</b>　@q.Item.Mean</p>
+        <p>@(q.Kind == Kind.Fill ? q.Item.Fill.W : q.Item.Order.W)</p>
+        @if (q.Kind == Kind.Fill)
+        {
+            <ul>@foreach (var x in q.Item.Fill.X) { <li><b>@M(Html.Ruby(x[0]))</b>　@x[1]</li> }</ul>
+        }
+        @if (open.Contains(q.Id))
+        {
+            @if (!texts.TryGetValue(q.Level, out var md)) { <p class="note">読み込み中… 加载中…</p> }
+            else
+            {
+                <div class="ex">@foreach (var (jp, cn) in Html.Examples(md, q.Item.No)) { <p>@M(jp)<br><small>@M(cn)</small></p> }</div>
+            }
+        }
+        <div class="row">
+            <button @onclick="() => ToggleExamples(q)">@(open.Contains(q.Id) ? "例文を閉じる 收起例句" : "対訳の例文を見る 看例句")</button>
+            <button class="@(prog.Flags.Contains(q.Id) ? "on" : "")" @onclick="() => Flag(q)">この問題はおかしい 题目有误</button>
+        </div>
+    </div>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var s = await JS.InvokeAsync<string?>("localStorage.getItem", Key);
+            if (s is not null) prog = JsonSerializer.Deserialize(s, Json.Default.Progress) ?? new();
+        }
+        catch (Exception e) when (e is JSException or JsonException) { }
+        if (!Levels.Contains(prog.Level)) prog.Level = "N3";
+        await SetLevel(prog.Level);
+    }
+
+    async Task Save()
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", Key, JsonSerializer.Serialize(prog, Json.Default.Progress)); }
+        catch (JSException) { }   // 保存できない設定でも解ける
+    }
+
+    async Task SetLevel(string lv)
+    {
+        prog.Level = lv; error = null; data = cache.GetValueOrDefault(lv);
+        if (data is null)
+        {
+            try
+            {
+                var d = await Http.GetFromJsonAsync($"data/{lv}.json?v={Version}", Json.Default.LevelData);
+                if (d is not null) cache[lv] = d;
+            }
+            catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException) { if (prog.Level == lv) error = "問題を読み込めませんでした。题目加载失败。"; }
+            if (prog.Level != lv) return;      // 待っている間に別の級へ移った
+            data = cache.GetValueOrDefault(lv);
+        }
+        await Save();
+    }
+
+    async Task ToggleFuri() { prog.Furi = !prog.Furi; await Save(); }
+    async Task Flag(Question q) { if (!prog.Flags.Remove(q.Id)) prog.Flags.Add(q.Id); await Save(); }
+
+    async Task ToggleExamples(Question q)
+    {
+        if (!open.Remove(q.Id)) open.Add(q.Id);
+        if (texts.ContainsKey(q.Level)) return;
+        try { texts[q.Level] = await Http.GetStringAsync($"../texts/reibun/{q.Level}.md"); }
+        catch (HttpRequestException) { open.Remove(q.Id); error = "例文を読み込めませんでした。例句加载失败。"; }
+    }
+
+    void Begin(List<Question> list, bool isExam)
+    {
+        if (list.Count == 0) return;
+        qs = list; pos = 0; exam = isExam; shown = confirm = false; open.Clear(); error = null; view = View.Quiz;
+    }
+    void StartPractice(Source s) => Begin(Picker.Practice(Picker.Pool(data!, prog, kind, s, rnd), 10, rnd), false);
+    void StartItem(int no) => Begin(Picker.Pool(data!, prog, null, Source.Any, rnd, no), false);
+    void StartExam()
+    {
+        Begin(Picker.Exam(data!, rnd), true);
+        started = DateTime.UtcNow;
+        timer?.Dispose();
+        timer = new Timer(_ => InvokeAsync(async () => { if (view == View.Quiz && exam && LeftSec == 0) await Finish(); StateHasChanged(); }), null, 1000, 1000);
+    }
+
+    async Task Answer() { shown = true; prog.Record(qs[pos]); await Save(); }
+    void Next() { shown = false; if (pos < qs.Count - 1) pos++; else view = View.Result; }
+
+    async Task AskFinish() { if (!confirm && qs.Any(x => !x.IsAnswered)) confirm = true; else await Finish(); }
+    async Task Finish()
+    {
+        if (view != View.Quiz) return;
+        timer?.Dispose(); timer = null;
+        usedSec = Math.Min(Picker.ExamMinutes * 60, (int)(DateTime.UtcNow - started).TotalSeconds);
+        foreach (var x in qs) prog.Record(x);
+        prog.Exams.Add(new() { Date = DateTime.Now.ToString("yyyy-MM-dd"), Level = qs[0].Level, Ok = qs.Count(x => x.IsCorrect), All = qs.Count, Sec = usedSec });
+        view = View.Result;
+        await Save();
+    }
+    void GoHome() { timer?.Dispose(); timer = null; view = View.Home; error = null; }
+    public void Dispose() => timer?.Dispose();
+
+    // 問題データの版。sw.js が cache-first なので、build.sh がデータのハッシュに書き換える
+    const string Version = "DATA_VERSION";
+}
