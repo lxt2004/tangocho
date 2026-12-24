@@ -2,9 +2,7 @@
   <nav id="rail" role="tablist" aria-label="学習モード">
     <div class="brand">藍の単語帳</div>
     <button class="tab" role="tab" aria-controls="view" data-view="cards">単語<small>SRS</small></button>
-    <button class="tab" role="tab" aria-controls="view" data-view="grammar">文法<small>N2</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="speak">会話<small>音読</small></button>
-    <button class="tab" role="tab" aria-controls="view" data-view="quiz">小試験<small>4択</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="text">対訳<small>聴解</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="files">ファイル<small>FILE</small></button>
     <button class="tab" role="tab" aria-controls="view" data-view="stats">記録<small>LOG</small></button>
@@ -45,10 +43,10 @@ const defState = {
   srs:{},        /* key -> [box, 次の出題日, 忘れた回数] */
   log:{},        /* 日付 -> めくった枚数（連続日数と累計に使う） */
   done:{},       /* 日付 -> 「あいまい」以上で進んだ枚数。ノルマの判定はこちら */
-  qlog:{},       /* 日付 -> 小試験の解答数（ノルマには入れない） */
+  qlog:{},       /* 日付 -> 小試験（廃止）の解答数。昔の記録を同期で失わないように残す */
   best:0, mark:{}, clear:{}, quiz:{n:0,ok:0}, badges:{}, session:null,
   miss:null,     /* {d:"YYYY-MM-DD", keys:[...]} 今日まちがえた項目 */
-  sessions:{},   /* 種類(V/G/S)ごとの「前回の続き」 */
+  sessions:{},   /* 種類(V/S)ごとの「前回の続き」 */
   kv:0,          /* 記録キーの版。移行判定に使う */
   /* ---- 端末間の同期用 ---- */
   t:{},          /* srs のキー -> 最後に書き換えた時刻(ms)。消したときも残す */
@@ -56,9 +54,9 @@ const defState = {
   at:0,          /* 最後に保存した時刻。設定・しおりはこれが新しいほうを採る */
   resetAt:0,     /* 「記録を消す」「読み込む」をした時刻。これより古い記録は捨てる */
   cfg:{ rate:.9, goal:30, dir:"jp", decks:[], view:"cards", shadow:2, reps:5,
-        list:false, glist:false, slist:false,   /* 一覧表示かどうか（種類ごと） */
-        gc:"", sc:"",                           /* 文法・会話の分類の絞り込み（"" = すべて） */
-        furi:true, lvs:[3,2,1], bar:false, autoNext:false, hard:false, qmode:"mix",
+        list:false, slist:false,   /* 一覧表示かどうか（種類ごと） */
+        sc:"",                                  /* 会話の分類の絞り込み（"" = すべて） */
+        furi:true, lvs:[3,2,1], bar:false, hard:false,
         exam:"2026-12-06",
         mdDoc:"01-113", mdPos:{} }       /* 対訳：開いている教材と、教材ごとの位置（01–113 は mdSec） */
 };
@@ -79,10 +77,8 @@ if(navigator.storage && navigator.storage.persist){
   try{ navigator.storage.persisted().then(p=>{ if(!p) navigator.storage.persist(); }).catch(()=>{}); }catch(e){} }
 
 /* ============ decks ============ */
-GRAM.forEach((g,i)=>g.no=i+1);
 SPK.forEach((s,i)=>s.no=i+1);
 const VCATS = [...new Set(VOCAB.map(v=>v.cat))];
-const GCATS = [...new Set(GRAM.map(g=>g.cat))];
 const SCATS = [...new Set(SPK.map(s=>s.cat))];
 /* ---- 既存ユーザーの記録の移行 ---- */
 if(!Object.keys(st.done).length && Object.keys(st.log).length){
@@ -94,6 +90,9 @@ if(!Object.keys(st.clear).length && Object.keys(st.log).length){
 }
 syncMigrate();
 st.cfg.decks = st.cfg.decks.filter(c=>VCATS.includes(c));
+{ const NEW = "名詞・自然と科学";       // v19 で追加。それまで全分類を選んでいた人には、選んだ状態で渡す
+  if(!st.cfg.shizen && VCATS.includes(NEW)){ st.cfg.shizen = 1;
+    if(VCATS.every(c=>c===NEW || st.cfg.decks.includes(c)) && !st.cfg.decks.includes(NEW)) st.cfg.decks.push(NEW); } }
 if(!st.cfg.decks.length) st.cfg.decks = [...VCATS];
 
 /* ============ srs ============ */
@@ -132,21 +131,6 @@ function grade(it, g){
   if(g >= 2) bump("done", d, 1);         // 進んだ枚数。ノルマはこちらで数える
   if(g === 1) missAdd(k);
   st.best = Math.max(st.best||0, st.log[d]);
-  save();
-}
-/* 小試験は「4つの中から選ぶ」ぶん、カードより当てやすい（4択は 25% で当たる）。
-   同じ土俵で BOX を上げると実力より先に間隔が伸びてしまうので、上げない。
-   答えられなかったときだけ 1 段だけ下げる（0 に戻すと積み上げが飛ぶ）。 */
-function quizMark(it, ok){
-  const k = key(it), r = st.srs[k];
-  if(ok){ if(!r) setRec(k, [1, today()+1, 0]); }        // 未学習なら足がかりだけ作る
-  else {
-    setRec(k, r ? [Math.max(0, r[0]-1), today(), (r[2]|0)+1] : [0, today(), 1]);
-    missAdd(k);
-  }
-  const mq = myCnt().quiz || (myCnt().quiz = {n:0,ok:0});
-  st.quiz.n++; mq.n++; if(ok){ st.quiz.ok++; mq.ok++; }
-  bump("qlog", dstr(), 1);
   save();
 }
 /* 今日まちがえた項目。日付が変わったら捨てる */
@@ -247,11 +231,11 @@ const BADGES = [
   {id:"w300", n:"300語 定着",   d:"語彙を 300語 覚えきる",     f:()=>mastered(VOCAB)>=300},
   {id:"w1000",n:"1000語 定着",  d:"語彙を 1000語 覚えきる",    f:()=>mastered(VOCAB)>=1000},
   {id:"w2000",n:"2000語 定着",  d:"語彙を 2000語 覚えきる",    f:()=>mastered(VOCAB)>=2000},
-  {id:"g100", n:"文法 100",     d:"句型を 100 覚えきる",       f:()=>mastered(GRAM)>=100},
+  {id:"g100", n:"文法 100",     d:"句型を 100 覚えきる",       f:()=>false, old:true},   // 文法カードは廃止。獲得済みの人にだけ出す（小試験も同じ）
   {id:"s60",  n:"会話 60",      d:"会話文を 60 覚えきる",      f:()=>mastered(SPK)>=60},
   {id:"t2000",n:"のべ 2000枚",  d:"のべ 2000枚 めくる",        f:()=>totalCards()>=2000},
   {id:"t5000",n:"のべ 5000枚",  d:"のべ 5000枚 めくる",        f:()=>totalCards()>=5000},
-  {id:"q80",  n:"小試験の達人",  d:"100問以上で正答率 80%",     f:()=>st.quiz.n>=100 && st.quiz.ok/st.quiz.n>=.8},
+  {id:"q80",  n:"小試験の達人",  d:"100問以上で正答率 80%",     f:()=>false, old:true},
 ];
 function earnedIds(){
   let changed = false;
@@ -282,25 +266,26 @@ function jumpTo(t){ const el = document.querySelector('[data-no="'+t+':'+st.mark
 function applyFuri(){ document.documentElement.setAttribute("data-furi", st.cfg.furi?"on":"off"); }
 
 /* ============ views ============ */
-let deck=[], idx=0, cur=null, shown=false, marks=new Map(), qs=[], qi=0, quizN=0, quizOK=0;
+let deck=[], idx=0, cur=null, shown=false, marks=new Map();
 const syncCur = ()=>{ cur = deck[idx] || null; };
 
-/* カード画面は 単語 / 文法 / 会話 の 3 つある。山札は 1 組だけ持ち、
+/* カード画面は 単語 / 会話 の 2 つある。山札は 1 組だけ持ち、
    種類が変わったら作り直す。「前回の続き」は種類ごとに st.sessions に残す。 */
-const MODES = { cards:"V", grammar:"G", speak:"S" };
+const MODES = { cards:"V", speak:"S" };
 const CT  = () => MODES[st.cfg.view] || "V";
-const ARR = t => t==="G" ? GRAM : t==="S" ? SPK : VOCAB;
-const MNAME = { V:"単語", G:"文法", S:"会話" };
+const ARR = t => t==="S" ? SPK : VOCAB;
+const MNAME = { V:"単語", S:"会話" };
 let curMode = null;                 // いま山札に載っている種類
 
 function setView(v){ stopSay(); st.cfg.view=v; save(); render();
   const el = $("#view"); if(el) el.focus({preventScroll:true}); }
 function render(){
+  if(st.cfg.view==="grammar" || st.cfg.view==="quiz") st.cfg.view = "cards";   // 文法・小試験のタブは廃止（保存や同期で残っていることがある）
   const t = CT();
   if(curMode !== t){        // 種類が変わった → 山札を捨てる（位置は保存済み）
     curMode = t; deck=[]; idx=0; cur=null; shown=false; marks=new Map(); }
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected", t.dataset.view===st.cfg.view));
-  ({cards:vCards, grammar:vGrammar, speak:vSpeak, quiz:vQuiz, text:vText, files:vFiles, stats:vStats})[st.cfg.view]();
+  ({cards:vCards, speak:vSpeak, text:vText, files:vFiles, stats:vStats})[st.cfg.view]();
 }
 function head(title, sub, tools, tools2, quick){
   $("#vTitle").textContent=title; $("#vSub").innerHTML=sub||"";
@@ -322,7 +307,6 @@ const hardCount = () => { const h = st.cfg.hard; st.cfg.hard = false;
 function poolOf(t){
   let p = ARR(t).filter(lvOK);
   if(t==="V") p = p.filter(v=>st.cfg.decks.includes(v.cat));
-  else if(t==="G" && st.cfg.gc) p = p.filter(g=>g.cat===st.cfg.gc);
   else if(t==="S" && st.cfg.sc) p = p.filter(x=>x.cat===st.cfg.sc);
   return st.cfg.hard ? p.filter(isHard) : p; }
 function pool(){ return poolOf(CT()); }
@@ -373,7 +357,7 @@ const sameSet = (a,b) => a.length===b.length &&
 function filterSig(t){
   return [t, st.cfg.lvs.slice().sort().join(","), st.cfg.hard ? "H" : "",
           t==="V" ? st.cfg.decks.slice().sort().join(",")
-                  : t==="G" ? (st.cfg.gc||"") : (st.cfg.sc||"")].join("|"); }
+                  : (st.cfg.sc||"")].join("|"); }
 
 function saveSession(){
   st.sessions[curMode || CT()] = { keys: deck.map(key), i: idx, sig: filterSig(curMode || CT()) };
@@ -404,7 +388,7 @@ function startFrom(n){
 const modeSeg = () => '<div class="seg"><button data-mode="card" aria-pressed="'+(!isList())+
   '">カード</button><button data-mode="list" aria-pressed="'+isList()+'">一覧</button></div>';
 /* 一覧／カードの切り替えは種類ごとに覚える */
-const LKEY = { V:"list", G:"glist", S:"slist" };
+const LKEY = { V:"list", S:"slist" };
 const isList = () => !!st.cfg[LKEY[CT()]];
 const listOff = () => { st.cfg[LKEY[CT()]] = false; };
 const setList = v => { st.cfg[LKEY[CT()]] = v; save(); };
@@ -507,7 +491,7 @@ function cardReady(p, unit){
   return true;
 }
 
-/* カードの外枠は 単語 / 文法 / 会話 で共通。中身（表 q・裏 back）だけ差し替える。 */
+/* カードの外枠は 単語 / 会話 で共通。中身（表 q・裏 back）だけ差し替える。 */
 function paintCard(p, o){
   const r = rec(cur) || [0,0,0];
   const done = st.done[dstr()]||0;
@@ -643,12 +627,9 @@ function vlist(p){
   $("#vlist").innerHTML = html;
 }
 
-/* ---- 文法 ----
-   300 句型を 1 本の長い一覧で出すと探せないし覚えられない。
-   単語と同じでカードを 1 枚ずつ出し、一覧は探すとき用に残す。 */
 function catChips(t){
   const cats = [...new Set(ARR(t).filter(lvOK).map(x=>x.cat))];
-  const cur0 = t==="G" ? st.cfg.gc : st.cfg.sc;
+  const cur0 = st.cfg.sc;
   return '<div class="chips">' +
     '<button class="chip" data-cat="'+t+':" aria-pressed="'+(!cur0)+'">すべて <span style="font-family:var(--mono);font-size:11px;opacity:.7">'+
       ARR(t).filter(lvOK).length+'</span></button>' +
@@ -658,68 +639,6 @@ function catChips(t){
       return '<button class="chip" data-cat="'+t+':'+esc(c)+'" aria-pressed="'+(cur0===c)+'">'+esc(c)+
         ' <span style="font-family:var(--mono);font-size:11px;opacity:.7">'+m+'/'+inCat.length+'</span></button>';
     }).join("") + '</div>';
-}
-function vGrammar(){
-  const p = pool();
-  const dueN = p.filter(isDue).length, newN = p.filter(isNew).length;
-  const done = st.done[dstr()]||0, carry = carryOver(), miss = missItems().length, hn = hardCount();
-  head("文法", (isList()?"一覧 ":"") + p.length + " / " + GRAM.length + " 句型 / " +
-      (st.cfg.hard ? "苦手だけ" :
-        "復習 " + dueN + (carry ? "（今日は "+dueCap()+" 枚・持ち越し "+carry+"）" : "") +
-        " / 未学習 " + newN) + " / 今日 " + done,
-    catChips("G") +
-    '<div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap">' +
-    '<div class="filt" title="全体の何番目から始めるか">#<input class="field" id="jumpNo" type="number" min="1" max="'+p.length+
-      '" placeholder="'+(noOf(p,cur)||1)+'" style="width:6em;padding:4px 8px;margin:0 6px"><button class="chip" data-jumpno="1">から始める</button></div>' +
-    '<div class="seg"><button data-dir="jp" aria-pressed="'+(st.cfg.dir==="jp")+'">句型→意味</button>' +
-    '<button data-dir="zh" aria-pressed="'+(st.cfg.dir==="zh")+'">意味→句型</button></div></div>',
-    lvChips() +
-    '<div class="chips" style="margin-left:14px">' +
-    '<button class="chip" data-hard="1" aria-pressed="'+st.cfg.hard+'" title="忘れた回数が '+HARD+' 回以上のものだけにする">苦手だけ <span style="font-family:var(--mono);font-size:11px;opacity:.7">'+hn+'</span></button>' +
-    (miss ? '<button class="chip" data-miss="1">今日の間違い <span style="font-family:var(--mono);font-size:11px;opacity:.7">'+miss+'</span></button>' : "") +
-    '</div>',
-    streakTag() + countdown() + modeSeg());
-
-  if(isList()){ listGrammar(); return; }
-  if(!cardReady(p, "句型")) return;
-  const front = st.cfg.dir==="jp" ? esc(cur.p) : esc(cur.c);
-  const long = (st.cfg.dir==="jp"?cur.p:cur.c).length > 11;
-  paintCard(p, {
-    q: '<div class="q'+(long?" small":"")+'" '+(st.cfg.dir==="zh"?'style="font-family:var(--ui)"':"")+'>'+front+'</div>',
-    back: (st.cfg.dir==="jp"
-            ? '<div class="mean zh">'+esc(cur.c)+'</div>'
-            : '<div class="reading" style="font-family:var(--jp);font-size:1.6rem;color:var(--ink)">'+esc(cur.p)+'</div>') +
-     '<div class="conn">接続：'+esc(cur.note)+'</div>' +
-     '<div class="ex"><div class="ex-jp">'+ruby(cur.f)+'</div><div class="ex-zh">'+esc(cur.exc)+'</div>' +
-     '<div style="margin-top:12px;display:flex;gap:8px">'+spk(sayJP(cur.f),"例文",1)+
-       '<button class="speak" data-shadow="'+esc(sayJP(cur.f))+'">↻ 音読</button></div></div>'
-  });
-}
-function listGrammar(){
-  const base = GRAM.filter(lvOK);
-  $("#view").innerHTML = '<input class="field" id="gq" placeholder="句型・意味・例文で検索" value="'+esc((st._gq||"").trim())+
-    '" autocomplete="off" style="margin-bottom:16px" aria-label="文法を検索">' + resumeBar("G") + '<div id="glist"></div>';
-  const inp=$("#gq");
-  inp.oninput = debounce(()=>{ st._gq=inp.value; glist(base); }, 150);
-  glist(base);
-}
-function glist(base){
-  const q=(st._gq||"").trim();
-  let f = q ? base.filter(g=>g.p.includes(q)||g.c.includes(q)||g.ex.includes(q)||g.note.includes(q)) : base;
-  if(!q && st.cfg.gc) f = f.filter(g=>g.cat===st.cfg.gc);
-  const CAP=200, over=f.length>CAP; f=f.slice(0,CAP);
-  let last="";
-  $("#glist").innerHTML = (over?'<div class="note" style="margin-bottom:10px">'+CAP+' 件まで表示。分類を選ぶか検索してください。</div>':"") +
-   (f.map(g=>{
-    let h=""; if(g.cat!==last){ last=g.cat; h='<div class="group-head">'+esc(g.cat)+'<span>'+base.filter(x=>x.cat===g.cat).length+'</span></div>'; }
-    return h + '<div class="row num">' + noBtn("G", g.no) + '<div class="row-main">' +
-      '<div class="row-jp"><em>'+esc(g.p)+'</em> <span class="zh" style="font-size:14px;color:var(--ink)">'+esc(g.c)+'</span></div>' +
-      '<div class="row-meta">接続：'+esc(g.note)+'</div>' +
-      '<div class="row-jp" style="margin-top:8px">'+ruby(g.f)+'</div>' +
-      '<div class="row-zh">'+esc(g.exc)+'</div></div>' +
-      '<div class="row-side">'+pill(g)+spk(sayJP(g.f),"例文")+
-      '<button class="chip" data-fromno="G:'+g.no+'" title="この句型からカードを始める">ここから</button></div></div>';
-  }).join("") || '<div class="empty">該当なし</div>');
 }
 
 /* ---- 会話 ----
@@ -793,137 +712,6 @@ function slist(sbase){
         '<button class="speak" data-shadow="'+esc(sayJP(s.f))+'">↻ 音読</button>' +
         '<button class="chip" data-fromno="S:'+s.no+'" title="この文からカードを始める">ここから</button></div></div>';
     }).join("") || '<div class="empty">該当なし</div>');
-}
-
-/* ---- 小試験 ---- */
-/* 入力の判定。カタカナはひらがなに寄せ、長音・記号・空白は無視する。
-   漢字で打ったときも通す（「かなで答える」を強制したいわけではない）。 */
-const KANA = s => String(s||"").trim()
-  .replace(/[ァ-ヶ]/g, c=>String.fromCharCode(c.charCodeAt(0)-96))
-  .replace(/[ー―‐－〜～・、。，．,.\s\-]/g,"");
-const answerOK = (v, s) => { const x = KANA(s);
-  return !!x && (x === KANA(v.r) || x === KANA(v.w) || s.trim() === v.w); };
-
-function mkQ(){
-  const p = pool(); if(p.length<4) return null;
-  /* 4択と暗記カードだけだと、ぜんぶ「見て分かる」練習で終わる。
-     中国語から自分で書き起こす題を混ぜる。定着はこちらのほうが速い。 */
-  if(st.cfg.qmode !== "choice" && (st.cfg.qmode === "type" || Math.random() < .3)){
-    const a = p[Math.floor(Math.random()*p.length)];
-    return { type:true, q:a.c, qz:true, tip:"中国語 → 日本語（よみを入力）", it:a }; }
-  const kind = Math.random();
-  if(kind < .38){ const a = p[Math.floor(Math.random()*p.length)];
-    const d = shuffle(p.filter(x=>x!==a && x.cat===a.cat)).slice(0,3);
-    return { q:a.c, qz:true, tip:"中国語 → 日本語", it:a,
-      opts: shuffle([a,...d]).map(x=>({t:x.w+"　"+x.r, jp:true, ok:x===a})) }; }
-  if(kind < .72){ const a = p[Math.floor(Math.random()*p.length)];
-    const d = shuffle(p.filter(x=>x!==a && x.cat===a.cat)).slice(0,3);
-    return { q:a.w, tip:"日本語 → 中国語", it:a,
-      opts: shuffle([a,...d]).map(x=>({t:x.c, ok:x===a})) }; }
-  const gp = GRAM.filter(lvOK);
-  if(gp.length < 4){ const v = p[Math.floor(Math.random()*p.length)];
-    const vd = shuffle(p.filter(x=>x!==v)).slice(0,3);
-    return { q:v.w, tip:"日本語 → 中国語", it:v, opts: shuffle([v,...vd]).map(x=>({t:x.c, ok:x===v})) }; }
-  const a = gp[Math.floor(Math.random()*gp.length)];
-  const d = shuffle(gp.filter(x=>x!==a)).slice(0,3);
-  const segs = a.p.replace(/[（(][^）)]*[）)]/g,"").split(/[〜～／]/).filter(s=>s.length>1)
-    .sort((x,y)=>y.length-x.length);
-  const core = segs.find(s=>a.ex.includes(s)) || "";
-  return { q: core ? a.ex.replace(core,"＿＿＿") : a.ex, zhq:a.exc,
-    tip: core ? "空欄に入る句型" : "この例文に合う句型", it:{...a,_t:"G"},
-    opts: shuffle([a,...d]).map(x=>({t:x.p+"　"+x.c, jp:true, ok:x===a})) };
-}
-const curQ = ()=> qs[qi] || null;
-function qGo(d){
-  stopSay();                          // 前の問題の連続再生を止める
-  if(d < 0){ if(qi>0){ qi--; vQuiz(); } return; }
-  if(qi < qs.length-1){ qi++; }
-  else { const nq = mkQ(); if(!nq) return; qs.push(nq); qi = qs.length-1;
-         if(qs.length > 60){ qs.shift(); qi--; } }
-  vQuiz(); }
-function vQuiz(){
-  head("小試験", quizN? ("正解 "+quizOK+" / "+quizN+"　"+Math.round(quizOK/quizN*100)+"%") : "単語と文法",
-    deckChips() +
-    '<div class="seg" style="margin-left:auto" title="出題の形式">' +
-    [["mix","混合"],["choice","4択"],["type","入力"]].map(x=>
-      '<button data-qmode="'+x[0]+'" aria-pressed="'+(st.cfg.qmode===x[0])+'">'+x[1]+'</button>').join("") +
-    '</div>',
-    lvChips());
-  if(!qs.length){ const nq = mkQ(); if(nq){ qs.push(nq); qi = 0; } }
-  const q = curQ();
-  if(!q){ $("#view").innerHTML='<div class="empty">出題できる項目が足りません。デッキとレベルを選び直してください。</div>'; return; }
-  const it = q.it;
-  $("#view").innerHTML =
-    '<div class="card"><div class="tag">'+pill(it)+' '+esc(q.tip)+
-      '<span style="margin-left:auto">Q'+(qi+1)+' / '+qs.length+'</span></div>' +
-    '<div class="q'+(q.q.length>9?" small":"")+'" '+(q.qz?'style="font-family:var(--ui)"':"")+'>'+esc(q.q)+'</div>' +
-    (q.zhq?'<div class="ex-zh" style="margin-top:8px">'+esc(q.zhq)+'</div>':"") + '</div>' +
-    (q.type ? typeBox(q) : '<div class="opts">'+q.opts.map((o,i)=>{
-      let cls = "opt";
-      if(q._done){ if(o.ok) cls += " right"; else if(i===q.picked) cls += " wrong"; }
-      return '<button class="'+cls+'" data-o="'+i+'"'+(q._done?" disabled":"")+'><span'+(o.jp?' class="jp"':' class="zh"')+'>'+esc(o.t)+'</span></button>';
-    }).join("")+'</div>') +
-    (q._done && it.f ? '<div class="card" style="margin-top:14px;padding:18px 20px">' +
-       '<div class="ex-jp">'+ruby(it.f)+'</div><div class="ex-zh">'+esc(it.exc||it.zh||"")+'</div></div>' : "") +
-    '<div class="foot"><button class="nav" id="qPrev"'+(qi>0?"":" disabled")+
-      ' title="採点済みの問題を見返す">← 前へ<b><kbd>←</kbd></b></button>' +
-    '<button class="nav" id="qNext">次へ →<b><kbd>→</kbd></b></button>' +
-    '<button class="nav tog" id="autoNext" aria-pressed="'+(!!st.cfg.autoNext)+
-      '" title="正解したとき、自動で次の問題へ進むかどうか">自動で次へ<b>'+(st.cfg.autoNext?"ON":"OFF")+'</b></button>' +
-    '<span class="note">'+(q._done?"回答済み":"未回答")+'</span></div>';
-  if(!q._done) document.querySelectorAll("[data-o]").forEach((b,i)=>b.onclick=()=>answer(i));
-  if(q.type && !q._done){
-    const ta = $("#ta");
-    ta.onkeydown = ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); typeAnswer(); } };
-    $("#tsend").onclick = typeAnswer;
-    $("#tskip").onclick = typeSkip;
-    ta.focus();
-  }
-  $("#qPrev").onclick = ()=>qGo(-1);
-  $("#qNext").onclick = ()=>qGo(1);
-  $("#autoNext").onclick = ()=>{ st.cfg.autoNext = !st.cfg.autoNext; save(); vQuiz(); };
-}
-/* 入力題の解答欄と答え合わせ */
-function typeBox(q){
-  const v = q.it;
-  if(!q._done) return '<div class="typing">' +
-    '<input class="field" id="ta" autocomplete="off" autocapitalize="off" autocorrect="off" ' +
-      'spellcheck="false" enterkeyhint="done" placeholder="よみをひらがなで入力" aria-label="よみを入力">' +
-    '<div class="type-btns"><button class="chip" id="tsend">答え合わせ</button>' +
-    '<button class="chip" id="tskip">わからない</button></div></div>';
-  return '<div class="typing"><div class="type-res '+(q.right?"right":"wrong")+'">' +
-    (q.right ? "正解" : (q.typed ? "「"+esc(q.typed)+"」は違います" : "答え")) + '</div>' +
-    '<div class="type-ans"><span class="type-w">'+esc(v.w)+'</span>' +
-    '<span class="type-r">'+esc(v.r)+'</span>'+spk(sayW(v),"単語",0)+'</div></div>';
-}
-function typeAnswer(){
-  const q = curQ(); if(!q || !q.type || q._done) return;
-  const el = $("#ta"); q.typed = el ? el.value : "";
-  const ok = answerOK(q.it, q.typed);
-  if(!KANA(q.typed)) return;              // 空のまま押しても不正解にはしない
-  q._done = true; q.right = ok;
-  quizN++; if(ok) quizOK++;
-  quizMark(q.it, ok);
-  vQuiz(); announce(ok ? "正解" : "不正解。答えは "+q.it.r);
-  say(q.it.w);
-  if(ok && st.cfg.autoNext) setTimeout(()=>{ if(curQ()===q && st.cfg.view==="quiz") qGo(1); }, 1200);
-}
-function typeSkip(){
-  const q = curQ(); if(!q || !q.type || q._done) return;
-  q.typed = ""; q._done = true; q.right = false;
-  quizN++; quizMark(q.it, false);
-  vQuiz(); announce("答えは "+q.it.r);
-  say(q.it.w);
-}
-function answer(i){
-  const q = curQ(); if(!q || q._done) return;
-  q._done = true; q.picked = i;
-  const ok = q.opts[i].ok; quizN++; if(ok) quizOK++;
-  quizMark(q.it, ok);
-  vQuiz(); announce(ok ? "正解" : "不正解");
-  if(q.it.ex) say(strip(q.it.ex));
-  // 既定は止まる。トグル ON のときだけ正解で自動送り（不正解は常に止まる）
-  if(ok && st.cfg.autoNext) setTimeout(()=>{ if(curQ()===q && st.cfg.view==="quiz") qGo(1); }, 900);
 }
 
 /* ---- ファイル置き場 ----
@@ -1034,15 +822,15 @@ function vFiles(){
 /* ---- 記録 ---- */
 function vStats(){
   head("記録", "学習の積み上げ");
-  const t=dstr(), all=Object.keys(st.srs).length;
-  const mastered = Object.values(st.srs).filter(r=>r[0]>=MASTER).length;
-  const dueTom = Object.values(st.srs).filter(r=>r[1]<=today()+1).length;
+  const t=dstr(), srsV = Object.keys(st.srs).filter(k=>!k.startsWith("G:")).map(k=>st.srs[k]), all=srsV.length;
+  const mastered = srsV.filter(r=>r[0]>=MASTER).length;
+  const dueTom = srsV.filter(r=>r[1]<=today()+1).length;
   const days = Object.keys(st.log).length;
   const total = Object.values(st.log).reduce((a,b)=>a+b,0);
   let streak=0;
   for(let i=0;i<400;i++){ const d=new Date(Date.now()-i*DAY-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
     if(st.log[d]) streak++; else if(i>0) break; }
-  const rows = [["単語", VOCAB], ["文法", GRAM], ["会話", SPK]].map(([n,arr])=>{
+  const rows = [["単語", VOCAB], ["会話", SPK]].map(([n,arr])=>{
     const seen = arr.filter(x=>rec(x)).length;
     const m = arr.filter(x=>{ const r=rec(x); return r && r[0]>=MASTER; }).length;
     return '<tr><td>'+n+'</td><td class="n">'+arr.length+'</td><td class="n">'+seen+'</td><td class="n">'+m+
@@ -1051,7 +839,6 @@ function vStats(){
     const m=a.filter(v=>{ const r=rec(v); return r && r[0]>=MASTER; }).length;
     return '<tr><td>'+esc(c)+'</td><td class="n">'+a.length+'</td><td class="n">'+m+'</td><td class="n">'+Math.round(m/a.length*100)+'%</td></tr>'; }).join("");
   const g = st.cfg.goal, todayN = st.done[t]||0, cleared = !!st.clear[t], dl = daysLeft();
-  const qToday = (st.qlog||{})[t]||0;
   let cal="";
   for(let i=29;i>=0;i--){ const d=dstrOf(i), n=st.done[d]||0, fl=st.log[d]||0;
     const cls = st.clear[d] ? "d3" : fl>0 ? "d2" : "d1";
@@ -1060,7 +847,7 @@ function vStats(){
   /* 何度も落としている語。語彙の穴はここに出る */
   const hard = VOCAB.filter(isHard).sort((a,b)=>(rec(b)[2]|0)-(rec(a)[2]|0)).slice(0,24);
   const eids = earnedIds();
-  const badges = BADGES.map(b=>{ const got = eids.includes(b.id);
+  const badges = BADGES.filter(b=>!b.old || st.badges[b.id]).map(b=>{ const got = eids.includes(b.id);
     return '<div class="badge-card'+(got?" got":"")+'"><div class="badge-n">'+esc(b.n)+'</div>' +
       '<div class="badge-d">'+esc(b.d)+'</div>' +
       '<div class="badge-s">'+(got?"獲得 "+st.badges[b.id]:"未獲得")+'</div></div>'; }).join("");
@@ -1072,7 +859,7 @@ function vStats(){
      '<div class="today-msg">'+(cleared ? '達成 ✓　この調子で続けよう'
         : 'あと '+(g-todayN)+' 枚。連続 '+streak+' 日を切らさないように。')+
         '<br><span class="note">「あいまい」以上で進んだ枚数で数えます。' +
-        'めくった枚数は '+(st.log[t]||0)+' 枚' + (qToday?'、小試験 '+qToday+' 問':'') + '。</span></div></div>' +
+        'めくった枚数は '+(st.log[t]||0)+' 枚' + '。</span></div></div>' +
    '<div class="group-head">この30日<span>◎ ノルマ達成　○ 学習　・ なし</span></div>' +
    '<div class="cal">'+cal+'</div>' +
    (hard.length ? '<div class="group-head">よく忘れる語<span>'+VOCAB.filter(isHard).length+' 語</span></div>' +
@@ -1083,7 +870,7 @@ function vStats(){
        '<span class="hard-n">忘れ '+(rec(v)[2]|0)+'</span></button>').join("") + '</div>' +
      '<div class="note">押すとその語からカードが始まります。カード画面の「苦手だけ」で ' +
      HARD + ' 回以上落とした語だけをまわせます。</div>' : "") +
-   '<div class="group-head">バッジ<span>'+eids.length+' / '+BADGES.length+'</span></div>' +
+   '<div class="group-head">バッジ<span>'+eids.length+' / '+BADGES.filter(b=>!b.old || st.badges[b.id]).length+'</span></div>' +
    '<div class="badge-grid">'+badges+'</div>' +
    '<div class="group-head">数字で見る</div>' +
    '<div class="stat-grid">' +
@@ -1093,12 +880,10 @@ function vStats(){
     '<div class="stat"><div class="stat-n">'+all+'</div><div class="stat-l">学習した項目</div></div>',
     '<div class="stat"><div class="stat-n">'+total+'</div><div class="stat-l">累計めくった枚数</div></div>',
     '<div class="stat"><div class="stat-n">'+dueTom+'</div><div class="stat-l">明日までの復習</div></div>',
-    '<div class="stat"><div class="stat-n">'+st.quiz.n+'</div><div class="stat-l">小試験 のべ問題数'+
-      (st.quiz.n?'（正答 '+Math.round(st.quiz.ok/st.quiz.n*100)+'%）':'')+'</div></div>',
     '<div class="stat"><div class="stat-n">'+VOCAB.filter(isHard).length+'</div><div class="stat-l">よく忘れる語（'+HARD+'回以上）</div></div>'].join("") + '</div>' +
    '<div class="group-head">レベル別（目安）</div><div class="tbl-wrap"><table><thead><tr><th>レベル</th><th style="text-align:right">項目</th><th style="text-align:right">学習</th><th style="text-align:right">定着</th></tr></thead><tbody>'+
    [[3,"N3 以下"],[2,"N2"],[1,"N1"]].map(x=>{
-     const all=[...VOCAB,...GRAM,...SPK].filter(o=>o.lv===x[0]);
+     const all=[...VOCAB,...SPK].filter(o=>o.lv===x[0]);
      const seen=all.filter(o=>rec(o)).length, m=all.filter(o=>rec(o)&&rec(o)[0]>=MASTER).length;
      return '<tr><td><span class="lv lv'+x[0]+'">'+LVN[x[0]]+'</span> '+x[1]+'</td><td class="n">'+all.length+
        '</td><td class="n">'+seen+'</td><td class="n">'+m+'</td></tr>'; }).join("") +
@@ -1133,7 +918,7 @@ function vStats(){
     st.quiz={n:0,ok:0}; st.best=0; st.session=null; st.miss=null; st.mark={};
     st.t={}; st.cnt={}; myCnt(); st.resetAt=Date.now();   // 同期先の古い記録も捨てさせる
     save();
-    deck=[]; idx=0; cur=null; marks=new Map(); qs=[]; qi=0; quizN=0; quizOK=0; justCleared=null;
+    deck=[]; idx=0; cur=null; marks=new Map(); justCleared=null;
     vStats(); } };
 }
 
@@ -1305,7 +1090,7 @@ document.addEventListener("click", e=>{
   const d=e.target.closest("[data-deck]");
   if(d){ const c=d.dataset.deck, i=st.cfg.decks.indexOf(c);
     if(i<0) st.cfg.decks.push(c); else if(st.cfg.decks.length>1) st.cfg.decks.splice(i,1);
-    save(); deck=[]; idx=0; cur=null; qs=[]; qi=0; render(); return; }
+    save(); deck=[]; idx=0; cur=null; render(); return; }
   const dir=e.target.closest("[data-dir]"); if(dir){ st.cfg.dir=dir.dataset.dir; save(); render(); return; }
   const m=e.target.closest("[data-mode]"); if(m){ setList(m.dataset.mode==="list"); render(); return; }
   const jn=e.target.closest("[data-jumpno]");
@@ -1320,10 +1105,8 @@ document.addEventListener("click", e=>{
     return; }
   const rp=e.target.closest("[data-reps]"); if(rp){ st.cfg.reps=+rp.dataset.reps; save(); render(); return; }
   const hd=e.target.closest("[data-hard]");
-  if(hd){ st.cfg.hard=!st.cfg.hard; save(); deck=[]; idx=0; cur=null; qs=[]; qi=0; render(); return; }
+  if(hd){ st.cfg.hard=!st.cfg.hard; save(); deck=[]; idx=0; cur=null; render(); return; }
   const ms=e.target.closest("[data-miss]"); if(ms){ startMiss(); return; }
-  const qm=e.target.closest("[data-qmode]");
-  if(qm){ st.cfg.qmode=qm.dataset.qmode; save(); qs=[]; qi=0; vQuiz(); return; }
   const r=e.target.closest("[data-rate]"); if(r){ st.cfg.rate=+r.dataset.rate; save(); render(); return; }
   const n=e.target.closest("[data-sh]"); if(n){ st.cfg.shadow=+n.dataset.sh; save(); render(); return; }
   const nb=e.target.closest("[data-no]");
@@ -1341,15 +1124,13 @@ document.addEventListener("click", e=>{
   const mdG=e.target.closest("[data-mdgo]"); if(mdG){ mdOpen(mdPos(mdId())+(+mdG.dataset.mdgo)); return; }
   const c2=e.target.closest("[data-cat]");
   if(c2){ const i=c2.dataset.cat.indexOf(":"), t=c2.dataset.cat.slice(0,i), c=c2.dataset.cat.slice(i+1);
-    if(t==="G"){ st.cfg.gc = (st.cfg.gc===c ? "" : c); st._gq=""; }
-    else       { st.cfg.sc = (st.cfg.sc===c ? "" : c); st._sq=""; }
+    st.cfg.sc = (st.cfg.sc===c ? "" : c); st._sq="";
     save(); deck=[]; idx=0; cur=null; render(); return; }
-  /* 一覧の「ここから」（文法・会話は番号で指す） */
+  /* 一覧の「ここから」（会話は番号で指す） */
   const fn=e.target.closest("[data-fromno]");
   if(fn){ const [t,no]=fn.dataset.fromno.split(":");
     const it = ARR(t).find(x=>x.no===+no); if(!it) return;
     if(st.cfg.hard && !isHard(it)) st.cfg.hard=false;
-    if(t==="G" && st.cfg.gc && it.cat!==st.cfg.gc) st.cfg.gc="";
     if(t==="S" && st.cfg.sc && it.cat!==st.cfg.sc) st.cfg.sc="";
     if(!lvOK(it) && !st.cfg.lvs.includes(it.lv)) st.cfg.lvs.push(it.lv);
     const i = pool().indexOf(it);
@@ -1358,7 +1139,7 @@ document.addEventListener("click", e=>{
   const L=e.target.closest("[data-lv]");
   if(L){ const n=+L.dataset.lv, i=st.cfg.lvs.indexOf(n);
     if(i<0) st.cfg.lvs.push(n); else if(st.cfg.lvs.length>1) st.cfg.lvs.splice(i,1);
-    save(); deck=[]; idx=0; cur=null; qs=[]; qi=0; render(); return; }
+    save(); deck=[]; idx=0; cur=null; render(); return; }
   const FU=e.target.closest("[data-furitoggle]");
   if(FU){ st.cfg.furi=!st.cfg.furi; save(); applyFuri(); render(); return; }
 });
@@ -1380,10 +1161,6 @@ document.addEventListener("keydown", e=>{
     const k = mdPos(mdId()), n = MDS[mdId()].secs.length;
     if(e.code==="ArrowLeft" && k>0){ e.preventDefault(); mdOpen(k-1); return; }
     if(e.code==="ArrowRight" && k<n-1){ e.preventDefault(); mdOpen(k+1); return; } }
-  if(st.cfg.view==="quiz"){
-    if(e.code==="ArrowLeft"){ e.preventDefault(); qGo(-1); return; }
-    if(e.code==="ArrowRight"||e.code==="Space"||e.code==="Enter"){ e.preventDefault(); qGo(1); return; }
-    if("1234".includes(e.key)){ const b=document.querySelector('[data-o="'+(+e.key-1)+'"]'); if(b) b.click(); } }
 });
 $("#ver").textContent = VER;
 render();

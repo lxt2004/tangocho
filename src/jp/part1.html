@@ -177,8 +177,6 @@ kbd{display:inline-block;font-family:var(--mono);font-size:0.625rem;line-height:
 .nav b{font-family:var(--mono);font-size:0.5938rem;font-weight:400;color:var(--ink3);letter-spacing:.08em}
 .nav:hover:not([disabled]){border-color:var(--accent);color:var(--accent)}
 .nav[disabled]{opacity:.3;cursor:default}
-.nav.tog[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
-.nav.tog[aria-pressed="true"] b{color:var(--accent);font-weight:600}
 .done-mark{font-family:var(--mono);font-size:0.625rem;color:var(--warn);
   border:1px solid var(--warn);border-radius:3px;padding:0 5px;margin-left:6px}
 .empty-btns{margin-top:22px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -218,26 +216,6 @@ kbd{display:inline-block;font-family:var(--mono);font-size:0.625rem;line-height:
 .frow .fname{flex:1;min-width:0;overflow-wrap:anywhere}
 .frow .fmeta{font-family:var(--mono);font-size:0.6875rem;color:var(--ink3);white-space:nowrap}
 @media (max-width:720px){ .frow{flex-wrap:wrap} .frow .fname{flex-basis:100%} }
-
-/* ---------- quiz ---------- */
-.opts{display:flex;flex-direction:column;gap:9px;margin-top:22px}
-.opt{text-align:left;padding:14px 16px;border:1px solid var(--rule);border-radius:11px;
-  background:var(--surface);font-size:1rem;transition:.14s}
-.opt:hover:not([disabled]){border-color:var(--accent)}
-.opt[disabled]{cursor:default}
-.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--surface));color:var(--ok);font-weight:600}
-.opt.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--surface));color:var(--bad)}
-.opt .jp{font-family:var(--jp)}
-/* 入力題（中国語 → よみを書く）。4択より一段むずかしいぶん定着が速い */
-.typing{margin-top:22px}
-.typing .field{font-family:var(--jp);font-size:1.25rem;padding:14px 16px}
-.type-btns{display:flex;gap:8px;margin-top:11px}
-.type-res{font-family:var(--jp);font-size:1.0625rem;font-weight:600;margin-bottom:12px}
-.type-res.right{color:var(--ok)} .type-res.wrong{color:var(--bad)}
-.type-ans{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
-  padding:16px 18px;border:1px solid var(--rule);border-radius:12px;background:var(--surface)}
-.type-w{font-family:var(--jp);font-size:1.75rem;font-weight:600}
-.type-r{font-family:var(--jp);font-size:1.0625rem;color:var(--accent2)}
 
 /* ---------- stats ---------- */
 .countdown{font-family:var(--mono);font-size:0.7188rem;color:var(--warn);
@@ -335,7 +313,6 @@ rt{font-family:var(--jp);font-size:.6em;font-weight:400;color:var(--ink3);
 
 [data-furi="on"] .ex-jp,[data-furi="on"] .row-jp{line-height:2.35}
 [data-furi="on"] .q{line-height:1.9}
-[data-furi="on"] .opt .jp{line-height:2.2}
 
 /* ---------- level pill ---------- */
 .lv{font-family:var(--mono);font-size:0.5938rem;font-weight:600;letter-spacing:.06em;

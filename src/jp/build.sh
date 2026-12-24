@@ -7,17 +7,7 @@ cd "$(dirname "$0")"
 VER=$(sed -n 's/.*"tangocho-jp-\(v[0-9]\{1,\}\)".*/\1/p' ../../sw.js | head -1)
 VER=${VER:-dev}
 
-# 旧形式：数据 + 同序注音文件 + 级别字符串
-oldv(){ # $1=data $2=furigana $3=lvkey $4=SPEC
-  echo "_L=LV.$3;_i=0;"; cat "$2"
-  awk -v SPEC="$4" -f tag.awk "$1" | grep -v '^//'
-}
-# 新形式ブロック（$1=分類名, 残り=ファイル）。push 名で使い分ける
-gblk(){ local c="$1"; shift
-  local any=0; for f in "$@"; do [ -f "$f" ] && any=1; done
-  [ $any -eq 1 ] || return 0
-  echo "_c=\"$c\";"
-  for f in "$@"; do [ -f "$f" ] && grep '^GW.push' "$f"; done; }
+# 会話の新形式ブロック（$1=分類名, 残り=ファイル）
 sblk(){ local c="$1"; shift
   local any=0; for f in "$@"; do [ -f "$f" ] && any=1; done
   [ $any -eq 1 ] || return 0
@@ -25,23 +15,20 @@ sblk(){ local c="$1"; shift
   for f in "$@"; do [ -f "$f" ] && grep '^SW.push' "$f"; done; }
 # 新形式：自包含（例文已注音，级别在第6字段）
 wblk(){ local c="$1"; shift
-  local any=0; for f in "$@"; do [ -f "$f" ] && any=1; done
-  [ $any -eq 1 ] || return 0
   echo "_c=\"$c\";"
-  for f in "$@"; do [ -f "$f" ] && grep '^W.push' "$f"; done; }
+  for f in "$@" "add/out/$c.js"; do [ ! -f "$f" ] || grep '^W.push' "$f"; done; }   # add/out は add_build.py が分類ごとに作る
+
+python add_build.py            # 五十音順の追加語彙 add/*.txt を検査し、add/out/<分類>.js を作る
 
 {
 echo "const VER=\"$VER\";"
-echo 'const VOCAB=[],GRAM=[],SPK=[];'
+echo 'const VOCAB=[],SPK=[];'
 echo 'let _c="",_L="",_i=0,F=[];'
 echo 'const P=s=>s.replace(/[（(][^）)]*[）)]/g,"");'
 printf 'const '; cat lv.js
-echo 'const V={push:a=>VOCAB.push({_t:"V",w:a[0],r:a[1],c:a[2],ex:a[3],exc:a[4],f:F[_i],lv:+_L[_i++],cat:_c})};'
 echo 'const W={push:a=>VOCAB.push({_t:"V",w:a[0],r:a[1],c:a[2],ex:P(a[3]),exc:a[4],f:a[3],lv:a[5],cat:_c})};'
-echo 'const G={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:a[2],exc:a[3],note:a[4],f:F[_i],lv:+_L[_i++],cat:_c})};'
 echo 'const S={push:a=>SPK.push({_t:"S",jp:a[0],zh:a[1],note:a[2]||"",f:F[_i],lv:+_L[_i++],cat:_c})};'
 # 新形式：自包含（例文/本文は注音済み、級は最終フィールド）
-echo 'const GW={push:a=>GRAM.push({_t:"G",p:a[0],c:a[1],ex:P(a[2]),exc:a[3],note:a[4],f:a[2],lv:a[5],cat:_c})};'
 echo 'const SW={push:a=>SPK.push({_t:"S",jp:P(a[0]),zh:a[1],note:a[2]||"",f:a[0],lv:a[3],cat:_c})};'
 # 対訳タブの聴解の一覧（texts/choukai/N2/2024-07.md → "N2/2024-07"）。取り込みは choukai_import.py
 echo "const CK=[$(cd ../../texts/choukai 2>/dev/null && ls */*.md | sed 's/\.md$//; s/.*/"&"/' | paste -sd, -)];"
@@ -51,56 +38,31 @@ echo "const RB=[$(cd ../../texts/reibun 2>/dev/null && ls *.md | sed 's/\.md$//;
 # ---- 動詞（最优先）----
 wblk "動詞・自他ペア"   w01.js w02.js
 wblk "動詞・複合動詞"   w03.js w04.js w05.js
-oldv d3.js f3.js d3 '116:動詞・和語'
-wblk "動詞・和語"       w06.js w07.js w08.js
+wblk "動詞・和語"       w31.js w06.js w07.js w08.js
 wblk "動詞・上級"       w09.js
 wblk "動詞・する"       w10.js
 # ---- 形容詞・副詞 ----
-oldv d4.js f4.js d4 '41:形容詞;65:副詞・接続;8:オノマトペ'
-wblk "形容詞"           w11.js w12.js
-wblk "副詞・接続"       w13.js w25.js
-wblk "オノマトペ"       w14.js
+wblk "形容詞"           w32.js w11.js w12.js
+wblk "副詞・接続"       w33.js w13.js w25.js
+wblk "オノマトペ"       w34.js w14.js
 # ---- 名詞 ----
-oldv d5.js f5.js d5 '35:名詞・抽象;52:名詞・社会経済'
-wblk "名詞・抽象"       w15.js w16.js
-wblk "名詞・社会経済"   w17.js w18.js
+wblk "名詞・抽象"       w35.js w15.js w16.js
+wblk "名詞・社会経済"   w36.js w17.js w18.js
 wblk "名詞・人と心理"   w19.js
 wblk "名詞・生活と身体" w20.js
+wblk "名詞・自然と科学"
 # ---- 実務 ----
-oldv d1.js f1.js d1 '103:職場・ビジネス'
-wblk "職場・ビジネス"   w21.js
-oldv d2.js f2.js d2 '101:IT・開発'
-wblk "IT・開発"         w22.js
+wblk "職場・ビジネス"   w37.js w21.js
+wblk "IT・開発"         w38.js w22.js
 # ---- その他 ----
-oldv d6.js f6.js d6 '25:カタカナ語;33:慣用句・四字熟語'
-wblk "カタカナ語"       w23.js
-wblk "慣用句・四字熟語" w24.js
+wblk "カタカナ語"       w39.js w23.js
+wblk "慣用句・四字熟語" w40.js w24.js
 
-# ---- 文法・会話 ----
-echo '_L=LV.g1;_i=0;'; cat fg1.js
-awk -v SPEC='14:原因・理由;16:逆接・譲歩;5:対比・対照;10:条件・仮定' -f tag.awk g1.js | grep -v '^//'
-echo '_L=LV.g2;_i=0;'; cat fg2.js
-awk -v SPEC='17:時・場面;10:変化・推移;13:程度・限定;14:判断・必然・傾向' -f tag.awk g2.js
-echo '_L=LV.g3;_i=0;'; cat fg3.js
-awk -v SPEC='6:付加・並列;16:基準・関係;4:意志・決定;9:依頼・敬語;10:義務・評価;13:伝聞・推量;7:N1 入門' -f tag.awk g3.js
+# ---- 会話 ----
 echo '_L=LV.s1;_i=0;'; cat fs1.js
 awk -v SPEC='10:朝会・進捗報告;15:確認・すり合わせ;9:依頼・お願い;11:断る・反対する;10:謝罪・障害報告' -f tag.awk s1.js | grep -v '^//'
 echo '_L=LV.s2;_i=0;'; cat fs2.js
 awk -v SPEC='15:会議・発表;11:電話・メール;14:案件面談・自己紹介;19:雑談・関係づくり' -f tag.awk s2.js
-
-# ---- 文法（自包含・追加分）----
-# 番号は GRAM の並び順で決まる。既存の 164 のうしろに足すこと（しおりが動くため）
-gblk "使役・受身・可能"   gw01.js
-gblk "授受・やりもらい"   gw02.js
-gblk "敬語・ビジネス表現" gw03.js
-gblk "取り立て・話題"     gw04.js
-gblk "感情・評価"         gw05.js
-gblk "引用・伝達"         gw06.js
-gblk "数量・程度"         gw07.js
-gblk "進行・完了・前後"   gw08.js
-gblk "書き言葉・硬い接続" gw09.js
-gblk "N1 の重要句型"      gw10.js
-gblk "文末表現"           gw11.js
 
 # ---- 会話（自包含・追加分。職場と IT 中心）----
 # 番号は SPK の並び順で決まる。既存の 114 のうしろに足すこと
@@ -132,6 +94,9 @@ sblk "トラブル・クレーム"     sw25.js
 sblk "引き継ぎ・異動"         sw26.js
 sblk "会議の進行・司会"       sw27.js
 } > data.js
+# 追加語彙の分類が上の並びにないと黙って落ちるので、語数を数えて止める
+want=$(cat w[0-9][0-9].js $(ls add/out/*.js 2>/dev/null) | grep -c '^W.push')
+[ "$(grep -c '^W.push' data.js)" -eq "$want" ] || { echo "語彙の数が合わない（$want 語のはず）"; exit 1; }
 awk '/__DATA__/{ while((getline l < "data.js")>0) print l; next } /__SYNC__/{ while((getline l < "../sync.js")>0) print l; next } {print}' part2.html > body.html
 cat part1.html body.html > app.html
 { printf '%s' '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="藍の単語帳"><meta name="theme-color" content="#EEF0F3">'
@@ -145,4 +110,4 @@ OUT=../..
 } > $OUT/index.html
 
 echo "version: $VER"
-echo "built: $(grep -c '^[VW]\.push' data.js) vocab / $(grep -cE '^(G|GW)\.push' data.js) grammar / $(grep -cE '^(S|SW)\.push' data.js) speak"
+echo "built: $(grep -c '^[VW]\.push' data.js) vocab / $(grep -cE '^(S|SW)\.push' data.js) speak"
