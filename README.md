@@ -4,6 +4,7 @@
 |---|---|---|
 | 藍の単語帳（日本語 / JLPT） | `/tangocho/` | 語彙 3041・文法 320・会話 608 |
 | 文法模試 | `/tangocho/moshi/` | N5〜N1 の文法 599 項目・1198 問。練習・模擬試験・復習。Blazor WebAssembly |
+| 疑問メモ | `/tangocho/gimon/` | 対訳の例文で誤りかもしれない所の記録（原文は直していない） |
 | AI 小組 講解資料 | `/tangocho/ai/` | 案件マッチングの解説・要件書・画面モック（元のファイルのまま） |
 | lab | `/tangocho/lab/` | 日语学习方案（`lab/日语学习方案.md` を元のまま置き、index.html が整形して表示） |
 | 五目並べ | `/tangocho/game/` | 1 画面で 2 人で遊ぶ。Blazor WebAssembly |
