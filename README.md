@@ -7,6 +7,8 @@
 | 帝京第三 受験ノート | `/tangocho/teikyo3/` | 学校概要・岳誠寮・費用・経路・質問リスト |
 | AI 小組 講解資料 | `/tangocho/ai/` | 案件マッチングの解説・要件書・画面モック（元のファイルのまま） |
 | lab | `/tangocho/lab/` | 日语学习方案（`lab/日语学习方案.md` を元のまま置き、index.html が整形して表示） |
+| 五目並べ | `/tangocho/game/` | 1 画面で 2 人で遊ぶ。Blazor WebAssembly |
+| ホーム | `/tangocho/home/` | 上の全ページへのリンク。ページを足したら `home/index.html` にも足す |
 
 単語帳の2つは単一ページアプリ。全例文にふりがな、三段階のレベル分け、間隔反復（SRS）、
 音声読み上げ、小試験、しおり、毎日のノルマ・連続日数・バッジを備える。
@@ -33,6 +35,7 @@
 ```bash
 cd src/jp && ./build.sh     # → /index.html
 cd src/en && ./build.sh     # → /en/index.html
+cd src/game && ./build.sh   # → /game/（.NET SDK 11）
 ```
 
 ## 帝京第三 受験ノート

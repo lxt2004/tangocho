@@ -1,0 +1,136 @@
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+<header>
+    <h1>五目並べ <small>五子棋</small></h1>
+    <a href="../home/">ホーム 主页</a>
+</header>
+
+<div class="players">
+    @foreach (var s in new[] { Stone.Black, Stone.White })
+    {
+        <div class="player @(IsActive(s) ? "active" : "")">
+            <i class="dot @(s == Stone.Black ? "black" : "white")"></i>
+            <span>@Name(s)</span>
+            <b>@(s == Stone.Black ? blackWins : whiteWins)<small> 勝</small></b>
+        </div>
+    }
+</div>
+
+<p class="status @(game.IsOver ? "over" : "")" role="status">@Status</p>
+
+<svg class="board" viewBox="0 0 @(Game.Size * 10) @(Game.Size * 10)" role="group" aria-label="盤 棋盘">
+    @for (var i = 0; i < Game.Size; i++)
+    {
+        var p = i * 10 + 5;
+        <path class="grid" d="M5 @(p) H@(Game.Size * 10 - 5) M@(p) 5 V@(Game.Size * 10 - 5)" />
+    }
+    @foreach (var (sx, sy) in Stars)
+    {
+        <circle class="star" cx="@(sx * 10 + 5)" cy="@(sy * 10 + 5)" r="1" />
+    }
+    @for (var y = 0; y < Game.Size; y++)
+    {
+        @for (var x = 0; x < Game.Size; x++)
+        {
+            int cx = x, cy = y;
+            var stone = game[cx, cy];
+            @if (stone != Stone.None)
+            {
+                <circle @key="(cx, cy)" class="stone @(stone == Stone.Black ? "black" : "white")"
+                        cx="@(cx * 10 + 5)" cy="@(cy * 10 + 5)" r="4.4" />
+            }
+            else if (!game.IsOver)
+            {
+                <rect @key="(cx, cy)" class="cell @(game.Turn == Stone.Black ? "black" : "white")"
+                      x="@(cx * 10)" y="@(cy * 10)" width="10" height="10" rx="5"
+                      role="button" aria-label="@($"{(char)('A' + cx)}{Game.Size - cy}")"
+                      @onclick="() => Play(cx, cy)" />
+            }
+        }
+    }
+    @if (game.Winner != Stone.None)
+    {
+        @foreach (var (wx, wy) in game.WinLine)
+        {
+            <circle class="win" cx="@(wx * 10 + 5)" cy="@(wy * 10 + 5)" r="4.4" />
+        }
+    }
+    else if (game.Moves.Count > 0)
+    {
+        var (lx, ly) = game.Moves[^1];
+        <circle class="last" cx="@(lx * 10 + 5)" cy="@(ly * 10 + 5)" r="1.3" />
+    }
+</svg>
+
+<div class="buttons">
+    <button @onclick="Undo" disabled="@(game.Moves.Count == 0)">一手もどす<small>悔棋</small></button>
+    <button class="main" @onclick="NewGame" disabled="@(game.Moves.Count == 0)">新しい対局<small>新一局</small></button>
+    <button @onclick="ResetScore" disabled="@(blackWins + whiteWins == 0)">勝ち数を 0 に<small>比分清零</small></button>
+</div>
+
+<p class="rule">黒が先。交代で 1 つずつ置き、縦・横・斜めに 5 つ以上並べたら勝ち（禁じ手なし）。<br>
+黑方先走，轮流落子，横、竖、斜任一方向连成五子或以上即获胜（无禁手）。</p>
+
+@code {
+    const string Key = "tangocho-game-v1";
+    static readonly (int, int)[] Stars = [(3, 3), (11, 3), (7, 7), (3, 11), (11, 11)];
+
+    Game game = new();
+    int blackWins, whiteWins;
+
+    static string Name(Stone s) => s == Stone.Black ? "黒 黑方" : "白 白方";
+    bool IsActive(Stone s) => game.Winner == s || (!game.IsOver && game.Turn == s);
+
+    string Status => game switch
+    {
+        { Winner: Stone.Black } => "黒の勝ち！ 黑方获胜！",
+        { Winner: Stone.White } => "白の勝ち！ 白方获胜！",
+        { IsDraw: true } => "引き分け 平局",
+        { Turn: Stone.Black } => "黒の番です 轮到黑方",
+        _ => "白の番です 轮到白方",
+    };
+
+    // 途中で閉じても続きから遊べるように、手順と勝ち数をこの端末に残す
+    protected override async Task OnInitializedAsync()
+    {
+        string? saved = null;
+        try { saved = await JS.InvokeAsync<string?>("localStorage.getItem", Key); } catch (JSException) { }
+        var parts = (saved ?? "").Split('|');
+        if (parts.Length != 3) return;
+        int.TryParse(parts[0], out blackWins);
+        int.TryParse(parts[1], out whiteWins);
+        game = Game.Load(parts[2]);
+    }
+
+    async Task Save()
+    {
+        try { await JS.InvokeVoidAsync("localStorage.setItem", Key, $"{blackWins}|{whiteWins}|{game.Save()}"); }
+        catch (JSException) { }   // 保存できない設定でも遊べる
+    }
+
+    void AddWin(Stone s, int n)
+    {
+        if (s == Stone.Black) blackWins = Math.Max(0, blackWins + n);
+        if (s == Stone.White) whiteWins = Math.Max(0, whiteWins + n);
+    }
+
+    async Task Play(int x, int y)
+    {
+        if (!game.Play(x, y)) return;
+        AddWin(game.Winner, 1);
+        await Save();
+    }
+
+    async Task Undo()
+    {
+        AddWin(game.Winner, -1);   // 勝ちが決まった手を戻したら、勝ち数も戻す
+        game.Undo();
+        await Save();
+    }
+
+    async Task NewGame() { game = new(); await Save(); }
+
+    async Task ResetScore() { blackWins = whiteWins = 0; await Save(); }
+}

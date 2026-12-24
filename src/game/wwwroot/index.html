@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>五目並べ 五子棋</title>
+<base href="./">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' rx='2' fill='%23dcb06a'/><circle cx='3.6' cy='5' r='2.3'/><circle cx='6.6' cy='5' r='2.3' fill='%23fff'/></svg>">
+<script type="importmap"></script>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans SC", Meiryo, sans-serif; }
+  #app { max-width: min(640px, max(320px, 100vh - 270px)); margin: 0 auto; padding: 14px 12px 32px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 21px; margin: 0; }
+  h1 small { font-size: 14px; font-weight: 400; opacity: .7; }
+  header a { font-size: 14px; color: inherit; }
+  .players { display: flex; gap: 8px; margin: 10px 0 0; }
+  .player { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 2px solid #8884; border-radius: 10px; }
+  .player.active { border-color: #c9822b; background: #c9822b22; }
+  .player b { margin-left: auto; font-size: 18px; }
+  .player b small { font-size: 12px; font-weight: 400; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #555; flex: none; }
+  .dot.black { background: #1a1a1a; } .dot.white { background: #fff; }
+  .status { margin: 8px 0; text-align: center; }
+  .status.over { font-size: 20px; font-weight: 700; }
+  .board { display: block; width: 100%; background: #dcb06a; border-radius: 6px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .grid { stroke: #5b4020; stroke-width: .25; fill: none; }
+  .star { fill: #5b4020; }
+  .stone { stroke: #0006; stroke-width: .2; pointer-events: none; }
+  .stone.black { fill: #1a1a1a; } .stone.white { fill: #fdfdfd; }
+  .cell { fill: transparent; cursor: pointer; }
+  @media (hover: hover) { .cell.black:hover { fill: #1a1a1a66; } .cell.white:hover { fill: #ffffffaa; } }
+  .last { fill: #e0392b; pointer-events: none; }
+  .win { fill: none; stroke: #e0392b; stroke-width: 1; pointer-events: none; }
+  .buttons { display: flex; gap: 8px; margin: 12px 0; }
+  button { flex: 1; padding: 8px 4px; font: inherit; font-size: 14px; line-height: 1.4; color: inherit; background: #8882; border: 1px solid #8886; border-radius: 10px; cursor: pointer; }
+  button small { display: block; font-size: 12px; opacity: .75; }
+  button.main { background: #c9822b33; border-color: #c9822b; }
+  button:disabled { opacity: .4; cursor: default; }
+  .rule { font-size: 13px; opacity: .75; margin: 0; }
+  #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; padding: 12px; background: #ffe9a8; color: #222; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"><p>読み込み中… 加载中…</p></div>
+<div id="blazor-error-ui">エラーが起きました。出错了。 <a href="" class="reload">再読み込み 重新加载</a></div>
+<noscript>JavaScript を有効にしてください。请启用 JavaScript。</noscript>
+<script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+</html>

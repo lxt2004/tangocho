@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ホーム 主页</title>
+<link rel="icon" href="../icon-192.png">
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans SC", Meiryo, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  h1 small { font-size: 15px; font-weight: 400; opacity: .7; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+  .card { border: 1px solid #8886; border-radius: 12px; overflow: hidden; }
+  .card > a { display: flex; gap: 14px; padding: 14px 16px; text-decoration: none; color: inherit; }
+  a:hover { background: #8882; }
+  .mark { flex: none; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; font-weight: 700; color: #fff; }
+  b { display: block; }
+  .card > a span span { display: block; font-size: 13px; opacity: .75; }
+  ul { list-style: none; margin: 0; padding: 0 0 8px; border-top: 1px solid #8884; }
+  li a { display: block; padding: 8px 16px; font-size: 14px; color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ホーム <small>主页</small></h1>
+  <div class="grid">
+    <div class="card"><a href="../"><i class="mark" style="background:#28518c;font-style:normal">藍</i>
+      <span><b>藍の単語帳</b><span>単語・文法・会話・小試験、対訳（N1〜N5、聴解）</span><span>日语单词本（JLPT）</span></span></a></div>
+    <div class="card"><a href="../en/"><i class="mark" style="background:#a8482f;font-style:normal">En</i>
+      <span><b>英単語ノート</b><span>高校入試の英単語・熟語・例文</span><span>英语单词本（高中入学考试）</span></span></a></div>
+    <div class="card"><a href="../game/"><i class="mark" style="background:#96631c;font-style:normal">五</i>
+      <span><b>五目並べ</b><span>1 つの画面で 2 人で遊ぶ</span><span>五子棋（两人同屏对战）</span></span></a></div>
+    <div class="card"><a href="../lab/"><i class="mark" style="background:#6a4a91;font-style:normal">学</i>
+      <span><b>日语学习方案</b><span>日本語の学習計画</span><span>日语学习计划</span></span></a></div>
+    <div class="card"><a href="../teikyo3/"><i class="mark" style="background:#2f7048;font-style:normal">帝</i>
+      <span><b>帝京第三 受験ノート</b><span>学校概要・寮・費用・経路・質問リスト</span><span>帝京第三高中 报考笔记</span></span></a></div>
+    <div class="card"><a href="../ai/"><i class="mark" style="background:#23707c;font-style:normal">AI</i>
+      <span><b>AI 小組 講解資料</b><span>071 案件マッチング</span><span>AI 小组讲解资料</span></span></a>
+      <ul>
+        <li><a href="../ai/071_案件匹配功能讲解.html">案件匹配功能讲解</a></li>
+        <li><a href="../ai/03a_要件定義/071_案件マッチング_表示.html">案件マッチング（要件書）</a></li>
+        <li><a href="../ai/03b_画面モックアップ/071_案件マッチング.html">案件マッチング（画面モック）</a></li>
+      </ul></div>
+  </div>
+</main>
+</body>
+</html>

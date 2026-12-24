@@ -4,3 +4,7 @@ src/*/body.html
 src/*/app.html
 src/jp/jlpt-tangocho.html
 src/en/eitango.html
+
+# 五目並べ（Blazor）のビルド中間物
+src/game/bin/
+src/game/obj/
