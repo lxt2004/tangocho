@@ -42,15 +42,14 @@ const defState = {
   srs:{},        /* key -> [box, 次の出題日, 忘れた回数] */
   log:{},        /* 日付 -> めくった枚数（連続日数と累計に使う） */
   done:{},       /* 日付 -> 「あいまい」以上で進んだ枚数。ノルマの判定はこちら */
-  qlog:{},       /* 日付 -> 小試験（廃止）の解答数。昔の記録を同期で失わないように残す */
-  best:0, mark:{}, clear:{}, quiz:{n:0,ok:0}, badges:{}, session:null,
+  best:0, clear:{}, badges:{},
   miss:null,     /* {d:"YYYY-MM-DD", keys:[...]} 今日まちがえた項目 */
-  sessions:{},   /* 種類(V/S)ごとの「前回の続き」 */
+  sessions:{},   /* 「前回の続き」（V = 単語） */
   kv:0,          /* 記録キーの版。移行判定に使う */
   /* ---- 端末間の同期用 ---- */
   t:{},          /* srs のキー -> 最後に書き換えた時刻(ms)。消したときも残す */
-  cnt:{},        /* 端末ID -> {log,done,qlog,quiz,at}。上の log/done/qlog/quiz はこの合計 */
-  at:0,          /* 最後に保存した時刻。設定・しおりはこれが新しいほうを採る */
+  cnt:{},        /* 端末ID -> {log,done,at}。上の log/done はこの合計 */
+  at:0,          /* 最後に保存した時刻。設定はこれが新しいほうを採る */
   resetAt:0,     /* 「記録を消す」「読み込む」をした時刻。これより古い記録は捨てる */
   cfg:{ rate:.9, goal:30, dir:"jp", decks:[], view:"cards", reps:5,
         list:false,   /* 一覧表示かどうか（種類ごと） */
@@ -211,8 +210,21 @@ function streakDays(){ let s=0;
   for(let i=0;i<400;i++){ const d=dstrOf(i); if(st.log[d]) s++; else if(i>0) break; }
   return s; }
 const clearDays  = () => Object.keys(st.clear||{}).length;
-const mastered   = arr => arr.filter(x=>{ const r=rec(x); return r && r[0]>=MASTER; }).length;
 const totalCards = () => Object.values(st.log).reduce((a,b)=>a+b,0);
+/* 単語の進み具合を 1 回の走査で数える。語彙が 1 万語を超えるので、項目ごとに数え直さない。
+   学習した（記録がある）／定着（BOX が MASTER 以上）を 全体・レベル別・分類別 に、
+   BOX ごとの語数と、復習が来る日ごとの語数（0 = 今日まで、1 = 明日 …）も出す。 */
+function wordStats(){
+  const mk = () => ({ n:0, seen:0, ok:0 }), o = { all:mk(), lv:{}, cat:{}, box:BOXES.map(()=>0), due:Array(7).fill(0), hard:[] };
+  const t0 = today();
+  VOCAB.forEach(v=>{
+    const r = rec(v), a = [o.all, o.lv[v.lv] || (o.lv[v.lv]=mk()), o.cat[v.cat] || (o.cat[v.cat]=mk())];
+    a.forEach(x=>{ x.n++; if(r){ x.seen++; if(r[0]>=MASTER) x.ok++; } });
+    if(!r) return;
+    o.box[Math.min(r[0], BOXES.length-1)]++;
+    const d = Math.max(0, r[1]-t0); if(d < 7) o.due[d]++;
+    if((r[2]|0) >= HARD) o.hard.push(v); });
+  return o; }
 const BADGES = [
   {id:"b1",  n:"はじめの一歩", d:"1日でも学習する",          f:()=>Object.keys(st.log).length>=1},
   {id:"b3",  n:"三日つづいた", d:"3日 連続で学習",            f:()=>streakDays()>=3},
@@ -224,26 +236,26 @@ const BADGES = [
   {id:"c10", n:"ノルマ 10日",   d:"今日のノルマを 10日 達成",  f:()=>clearDays()>=10},
   {id:"c30", n:"ノルマ 30日",   d:"今日のノルマを 30日 達成",  f:()=>clearDays()>=30},
   {id:"c60", n:"ノルマ 60日",   d:"今日のノルマを 60日 達成",  f:()=>clearDays()>=60},
-  {id:"w300", n:"300語 定着",   d:"語彙を 300語 覚えきる",     f:()=>mastered(VOCAB)>=300},
-  {id:"w1000",n:"1000語 定着",  d:"語彙を 1000語 覚えきる",    f:()=>mastered(VOCAB)>=1000},
-  {id:"w2000",n:"2000語 定着",  d:"語彙を 2000語 覚えきる",    f:()=>mastered(VOCAB)>=2000},
-  {id:"g100", n:"文法 100",     d:"句型を 100 覚えきる",       f:()=>false, old:true},   // 文法カードは廃止。獲得済みの人にだけ出す（会話・小試験も同じ）
-  {id:"s60",  n:"会話 60",      d:"会話文を 60 覚えきる",      f:()=>false, old:true},
-  {id:"t2000",n:"のべ 2000枚",  d:"のべ 2000枚 めくる",        f:()=>totalCards()>=2000},
-  {id:"t5000",n:"のべ 5000枚",  d:"のべ 5000枚 めくる",        f:()=>totalCards()>=5000},
-  {id:"q80",  n:"小試験の達人",  d:"100問以上で正答率 80%",     f:()=>false, old:true},
+  ...[100,300,1000,2000,5000,10000].map(n=>
+    ({id:"w"+n, n:n+"語 定着", d:"単語を "+n+"語 覚えきる", f:w=>w.all.ok>=n})),
+  ...[[3,"N3 以下"],[2,"N2"],[1,"N1"]].map(([l,name])=>
+    ({id:"lv"+l, n:name+" 制覇", d:name+"の単語をすべて覚えきる", f:w=>w.lv[l] && w.lv[l].ok>=w.lv[l].n})),
+  {id:"t2000",n:"のべ 2000枚",  d:"カードを のべ 2000枚 めくる",  f:()=>totalCards()>=2000},
+  {id:"t5000",n:"のべ 5000枚",  d:"カードを のべ 5000枚 めくる",  f:()=>totalCards()>=5000},
 ];
-function earnedIds(){
-  let changed = false;
-  BADGES.forEach(b=>{ let ok=false; try{ ok=b.f(); }catch(e){}
-    if(ok && !st.badges[b.id]){ st.badges[b.id]=dstr(); changed=true; } });
+/* いまあるバッジのうち獲得済みのもの。廃止したバッジが記録に残っていても数えない */
+function earnedIds(w){
+  let changed = false; w = w || wordStats();
+  BADGES.forEach(b=>{ if(st.badges[b.id]) return;
+    let ok=false; try{ ok=b.f(w); }catch(e){}
+    if(ok){ st.badges[b.id]=dstr(); changed=true; } });
   if(changed) save();
-  return Object.keys(st.badges); }
+  return BADGES.filter(b=>st.badges[b.id]).map(b=>b.id); }
 let justCleared = null;
 const plain = s => String(s||"").replace(/[（(][^）)]*[）)]/g,"");
 function daysLeft(){ const d=Math.ceil((new Date(st.cfg.exam+"T00:00:00")-new Date())/864e5); return isNaN(d)?null:d; }
 function countdown(){ const d=daysLeft();
-  return d===null?"":'<span class="countdown" id="examTag" title="クリックで試験日を変更">試験まで あと '+(d>0?d+" 日":"—")+'</span>'; }
+  return d===null?"":'<span class="countdown" id="examTag" title="クリックで試験日を変更">'+(d>=0?"試験まで あと "+d+" 日":"次の試験日を設定")+'</span>'; }
 function streakTag(){ const s=streakDays();
   return s>0 ? '<span class="streak">連続 '+s+' 日</span>' : ""; }
 const LVN={3:"N3-",2:"N2",1:"N1"};
@@ -258,7 +270,7 @@ function applyFuri(){ document.documentElement.setAttribute("data-furi", st.cfg.
 let deck=[], idx=0, cur=null, shown=false, marks=new Map();
 const syncCur = ()=>{ cur = deck[idx] || null; };
 
-/* 種類は V（単語）だけ。会話 S と文法 G は廃止したが、昔の記録は st.srs に残してある */
+/* カードの種類は V（単語）だけ */
 const MODES = { cards:"V" };
 const CT  = () => "V";
 const ARR = () => VOCAB;
@@ -718,50 +730,72 @@ function vFiles(){
   d.ondrop = e => { e.preventDefault(); d.classList.remove("over"); fUpload(e.dataTransfer.files); };
 }
 
-/* ---- 記録 ---- */
+/* ---- 記録 ----
+   単語カードの進み具合だけを見せる。今日やること → 続け具合 → 単語がどこまで進んだか → 復習の予定 の順。 */
+const LEVELS = [[3,"N3 以下"],[2,"N2"],[1,"N1"]];
+const nf = n => n.toLocaleString("ja-JP");
+const pct = (a,n) => !n || !a ? "0%" : a===n ? "100%" : a/n < .01 ? "1% 未満" : Math.floor(a/n*100)+"%";
+/* 定着／学習中／未学習 を 1 本の帯で。少しでも進んでいれば見えるよう、最小の幅を付ける（CSS） */
+function wordBar(name, x){
+  const mid = x.seen - x.ok, rest = x.n - x.seen;
+  const tip = "定着 "+nf(x.ok)+" / 学習中 "+nf(mid)+" / 未学習 "+nf(rest)+"（全 "+nf(x.n)+" 語）";
+  return '<div class="wbar" title="'+tip+'"><div class="wbar-l">'+name+'</div>' +
+    '<div class="wbar-t" role="img" aria-label="'+tip+'">' +
+      (x.ok ? '<i class="ok" style="flex-grow:'+x.ok+'"></i>' : "") + (mid ? '<i class="mid" style="flex-grow:'+mid+'"></i>' : "") +
+      (rest ? '<i class="rest" style="flex-grow:'+rest+'"></i>' : "") + '</div>' +
+    '<div class="wbar-n"><b>'+nf(x.ok)+'</b> / '+nf(x.n)+'<span>'+pct(x.ok, x.n)+'</span></div></div>'; }
+/* 縦の棒。a = [[ラベル, 語数, 説明], …] */
+function colChart(a){
+  const max = Math.max(1, ...a.map(x=>x[1]));
+  return '<div class="cols">' + a.map(([l,n,tip])=>
+    '<div class="col" title="'+tip+'　'+nf(n)+' 語"><div class="col-n">'+nf(n)+'</div>' +
+    '<div class="col-b"><i style="height:'+(n ? Math.max(3, n/max*100) : 0)+'%"></i></div>' +
+    '<div class="col-l">'+l+'</div></div>').join("") + '</div>'; }
 function vStats(){
-  head("記録", "学習の積み上げ");
-  const t=dstr(), srsV = Object.keys(st.srs).filter(k=>k.startsWith("V:")).map(k=>st.srs[k]), all=srsV.length;
-  const mastered = srsV.filter(r=>r[0]>=MASTER).length;
-  const dueTom = srsV.filter(r=>r[1]<=today()+1).length;
-  const days = Object.keys(st.log).length;
-  const total = Object.values(st.log).reduce((a,b)=>a+b,0);
-  let streak=0;
-  for(let i=0;i<400;i++){ const d=new Date(Date.now()-i*DAY-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
-    if(st.log[d]) streak++; else if(i>0) break; }
-  const rows = [["単語", VOCAB]].map(([n,arr])=>{
-    const seen = arr.filter(x=>rec(x)).length;
-    const m = arr.filter(x=>{ const r=rec(x); return r && r[0]>=MASTER; }).length;
-    return '<tr><td>'+n+'</td><td class="n">'+arr.length+'</td><td class="n">'+seen+'</td><td class="n">'+m+
-      '</td><td class="n">'+Math.round(m/arr.length*100)+'%</td></tr>'; }).join("");
-  const cats = VCATS.map(c=>{ const a=VOCAB.filter(v=>v.cat===c);
-    const m=a.filter(v=>{ const r=rec(v); return r && r[0]>=MASTER; }).length;
-    return '<tr><td>'+esc(c)+'</td><td class="n">'+a.length+'</td><td class="n">'+m+'</td><td class="n">'+Math.round(m/a.length*100)+'%</td></tr>'; }).join("");
+  head("記録", "単語の進み具合");
+  const t = dstr(), w = wordStats(), streak = streakDays(), eids = earnedIds(w);
   const g = st.cfg.goal, todayN = st.done[t]||0, cleared = !!st.clear[t], dl = daysLeft();
+  /* 今日の予定は、単語の画面と同じ絞り込み（分類・レベル）で数える */
+  const p = pool(), dueN = p.filter(isDue).length, newN = p.filter(isNew).length;
   let cal="";
   for(let i=29;i>=0;i--){ const d=dstrOf(i), n=st.done[d]||0, fl=st.log[d]||0;
     const cls = st.clear[d] ? "d3" : fl>0 ? "d2" : "d1";
     const mk  = st.clear[d] ? "◎" : fl>0 ? "○" : "・";
     cal += '<span class="cell '+cls+'" title="'+d+'　進んだ '+n+' 枚 / めくった '+fl+' 枚">'+mk+'</span>'; }
   /* 何度も落としている語。語彙の穴はここに出る */
-  const hard = VOCAB.filter(isHard).sort((a,b)=>(rec(b)[2]|0)-(rec(a)[2]|0)).slice(0,24);
-  const eids = earnedIds();
-  const badges = BADGES.filter(b=>!b.old || st.badges[b.id]).map(b=>{ const got = eids.includes(b.id);
+  const hard = w.hard.slice().sort((a,b)=>(rec(b)[2]|0)-(rec(a)[2]|0)).slice(0,24);
+  const badges = BADGES.map(b=>{ const got = eids.includes(b.id);
     return '<div class="badge-card'+(got?" got":"")+'"><div class="badge-n">'+esc(b.n)+'</div>' +
       '<div class="badge-d">'+esc(b.d)+'</div>' +
       '<div class="badge-s">'+(got?"獲得 "+st.badges[b.id]:"未獲得")+'</div></div>'; }).join("");
+  const stat = (n,l) => '<div class="stat"><div class="stat-n">'+nf(n)+'</div><div class="stat-l">'+l+'</div></div>';
+  const wd = i => i===0 ? "今日" : i===1 ? "明日" : "日月火水木金土"[new Date(Date.now()+i*DAY).getDay()];
   $("#view").innerHTML =
    '<div class="today-card'+(cleared?" done":"")+'">' +
      '<div class="today-l">今日のノルマ'+(dl!==null&&dl>0?'　／　試験まで あと '+dl+' 日':'')+'</div>' +
      '<div class="today-n">'+todayN+' <span>/ '+g+' 枚</span></div>' +
      '<div class="progress-line"><i style="width:'+Math.min(100,todayN/g*100)+'%"></i></div>' +
      '<div class="today-msg">'+(cleared ? '達成 ✓　この調子で続けよう'
-        : 'あと '+(g-todayN)+' 枚。連続 '+streak+' 日を切らさないように。')+
-        '<br><span class="note">「あいまい」以上で進んだ枚数で数えます。' +
-        'めくった枚数は '+(st.log[t]||0)+' 枚' + '。</span></div></div>' +
+        : 'あと '+Math.max(0,g-todayN)+' 枚。'+(streak ? '連続 '+streak+' 日を切らさないように。' : '今日から始めよう。'))+
+        '<br>いま選んでいる分類とレベルでは、復習 '+nf(dueN)+' 語'+(dueN>dueCap() ? '（1 回に '+dueCap()+' 語まで出ます）' : '')+'・未学習 '+nf(newN)+' 語。' +
+        '<br><span class="note">「あいまい」以上で進んだ枚数で数えます。めくった枚数は '+(st.log[t]||0)+' 枚。</span></div>' +
+     '<button class="chip" id="goCards" style="margin-top:14px">単語カードへ</button></div>' +
    '<div class="group-head">この30日<span>◎ ノルマ達成　○ 学習　・ なし</span></div>' +
    '<div class="cal">'+cal+'</div>' +
-   (hard.length ? '<div class="group-head">よく忘れる語<span>'+VOCAB.filter(isHard).length+' 語</span></div>' +
+   '<div class="stat-grid">' + stat(streak,"連続学習日数") + stat(clearDays(),"ノルマを達成した日数") +
+     stat(totalCards(),"めくったカード（累計）") + '</div>' +
+   '<div class="group-head">単語の進み具合<span>'+nf(w.all.n)+' 語</span></div>' +
+   '<div class="stat-grid" style="margin-bottom:6px">' + stat(w.all.ok,"定着（BOX "+MASTER+" 以上）") +
+     stat(w.all.seen-w.all.ok,"学習中") + stat(w.all.n-w.all.seen,"未学習") + '</div>' +
+   '<div class="legend"><span><i class="ok"></i>定着</span><span><i class="mid"></i>学習中</span><span><i class="rest"></i>未学習</span><em>定着した語 / 全部の語</em></div>' +
+   LEVELS.map(x=>wordBar(x[1], w.lv[x[0]])).join("") +
+   '<div class="group-head">分類別</div>' + VCATS.map(c=>wordBar(esc(c), w.cat[c])).join("") +
+   (w.all.seen ?
+     '<div class="group-head">これから 7 日の復習<span>すべての分類・レベル</span></div>' +
+     colChart(w.due.map((n,i)=>[wd(i), n, i ? wd(i)+(i>1?"曜日":"")+"に復習する語" : "今日までに復習する語"])) +
+     '<div class="group-head">BOX ごとの語数<span>大きいほど間隔が長い</span></div>' +
+     colChart(w.box.map((n,b)=>[b, n, "BOX "+b+(b ? "：次の復習まで約 "+BOXES[b]+" 日" : "：すぐに復習")])) : "") +
+   (hard.length ? '<div class="group-head">よく忘れる語<span>'+nf(w.hard.length)+' 語</span></div>' +
      '<div class="hard-grid">' + hard.map(v=>
        '<button class="hard-item" data-from="'+esc(v.w)+'" title="この語からカードを始める">' +
        '<span class="hard-w">'+esc(v.w)+'</span><span class="hard-r">'+esc(v.r)+'</span>' +
@@ -769,26 +803,8 @@ function vStats(){
        '<span class="hard-n">忘れ '+(rec(v)[2]|0)+'</span></button>').join("") + '</div>' +
      '<div class="note">押すとその語からカードが始まります。カード画面の「苦手だけ」で ' +
      HARD + ' 回以上落とした語だけをまわせます。</div>' : "") +
-   '<div class="group-head">バッジ<span>'+eids.length+' / '+BADGES.filter(b=>!b.old || st.badges[b.id]).length+'</span></div>' +
+   '<div class="group-head">バッジ<span>'+eids.length+' / '+BADGES.length+'</span></div>' +
    '<div class="badge-grid">'+badges+'</div>' +
-   '<div class="group-head">数字で見る</div>' +
-   '<div class="stat-grid">' +
-   ['<div class="stat"><div class="stat-n">'+clearDays()+'</div><div class="stat-l">ノルマ達成した日数</div></div>',
-    '<div class="stat"><div class="stat-n">'+streak+'</div><div class="stat-l">連続学習日数</div></div>',
-    '<div class="stat"><div class="stat-n">'+mastered+'</div><div class="stat-l">定着（BOX4 以上）</div></div>',
-    '<div class="stat"><div class="stat-n">'+all+'</div><div class="stat-l">学習した項目</div></div>',
-    '<div class="stat"><div class="stat-n">'+total+'</div><div class="stat-l">累計めくった枚数</div></div>',
-    '<div class="stat"><div class="stat-n">'+dueTom+'</div><div class="stat-l">明日までの復習</div></div>',
-    '<div class="stat"><div class="stat-n">'+VOCAB.filter(isHard).length+'</div><div class="stat-l">よく忘れる語（'+HARD+'回以上）</div></div>'].join("") + '</div>' +
-   '<div class="group-head">レベル別（目安）</div><div class="tbl-wrap"><table><thead><tr><th>レベル</th><th style="text-align:right">項目</th><th style="text-align:right">学習</th><th style="text-align:right">定着</th></tr></thead><tbody>'+
-   [[3,"N3 以下"],[2,"N2"],[1,"N1"]].map(x=>{
-     const all=VOCAB.filter(o=>o.lv===x[0]);
-     const seen=all.filter(o=>rec(o)).length, m=all.filter(o=>rec(o)&&rec(o)[0]>=MASTER).length;
-     return '<tr><td><span class="lv lv'+x[0]+'">'+LVN[x[0]]+'</span> '+x[1]+'</td><td class="n">'+all.length+
-       '</td><td class="n">'+seen+'</td><td class="n">'+m+'</td></tr>'; }).join("") +
-   '</tbody></table></div>' +
-   '<div class="group-head">分野別</div><div class="tbl-wrap"><table><thead><tr><th>分野</th><th style="text-align:right">総数</th><th style="text-align:right">学習</th><th style="text-align:right">定着</th><th style="text-align:right">率</th></tr></thead><tbody>'+rows+'</tbody></table></div>' +
-   '<div class="group-head">単語デッキ</div><div class="tbl-wrap"><table><thead><tr><th>デッキ</th><th style="text-align:right">語数</th><th style="text-align:right">定着</th><th style="text-align:right">率</th></tr></thead><tbody>'+cats+'</tbody></table></div>' +
    '<div class="group-head">設定</div>' +
    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px">' +
    '<span class="note">1日の目標</span><div class="seg">'+[20,30,50,100].map(g=>'<button data-goal="'+g+'" aria-pressed="'+(st.cfg.goal===g)+'">'+g+'</button>').join("")+'</div>' +
@@ -806,15 +822,17 @@ function vStats(){
      : '記録はこの端末のブラウザ内だけに保存されます。' + (SB_URL ? '上の「端末間の同期」でログインすると、iPhone と PC で進捗を共有できます。' : 'iPhone と PC の進捗は別々です。')) +
    '機種を変えるとき、しばらく開かずに記録が消えたときのために、ときどき書き出しておいてください。' +
    ('speechSynthesis' in window ? (jvoice? '音声：'+esc(jvoice.name) : '日本語音声が見つかりません。iOS は「設定 › アクセシビリティ › 読み上げコンテンツ › 声 › 日本語」から追加できます。') : '') + '</div>';
+  $("#goCards").onclick = ()=>setView("cards");
   document.querySelectorAll("[data-goal]").forEach(b=>b.onclick=()=>{ st.cfg.goal=+b.dataset.goal; save(); vStats(); });
   bindSync();
   $("#expBtn").onclick = exportData;
   $("#impFile").onchange = e=>{ const f=e.target.files&&e.target.files[0]; if(f) importData(f); };
-  $("#reset").onclick = ()=>{ if(confirm("すべての学習記録を消します。バッジ・達成日も消えます。よろしいですか？")){
+  $("#reset").onclick = ()=>{ if(confirm("単語の学習記録をすべて消します。バッジ・達成日も消えます。元には戻せません。よろしいですか？")){
     /* 中途半端に残すと、カレンダーに ◎ が残ったまま枚数が 0 になる／
        消した直後に前回の山札が復元される、といった食い違いが出る。 */
-    st.srs={}; st.log={}; st.done={}; st.qlog={}; st.clear={}; st.badges={};
-    st.quiz={n:0,ok:0}; st.best=0; st.session=null; st.miss=null; st.mark={};
+    st.srs={}; st.log={}; st.done={}; st.clear={}; st.badges={};
+    st.best=0; st.sessions={}; st.miss=null;
+    ["qlog","quiz","mark","session"].forEach(k=>{ delete st[k]; });   // 廃止した機能の記録
     st.t={}; st.cnt={}; myCnt(); st.resetAt=Date.now();   // 同期先の古い記録も捨てさせる
     save();
     deck=[]; idx=0; cur=null; marks=new Map(); justCleared=null;
@@ -841,8 +859,8 @@ function importData(file){
     try{ o = JSON.parse(rd.result); }catch(e){}
     if(!o || typeof o !== "object" || !o.srs){
       banner("読み込めませんでした。このアプリで書き出したファイルを選んでください。", true); return; }
-    const n = Object.keys(o.srs).length;
-    if(!confirm("いまの記録を、読み込んだファイル（"+n+" 項目）で置き換えます。よろしいですか？")) return;
+    const n = Object.keys(o.srs).filter(k=>k.startsWith("V:")).length;
+    if(!confirm("いまの記録を、読み込んだファイル（単語 "+n+" 語）で置き換えます。よろしいですか？")) return;
     try{
       st = deepMerge(defState, o);
       st.resetAt = Date.now();          // 置き換えなので、同期先の記録とは混ぜない

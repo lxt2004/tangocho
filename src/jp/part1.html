@@ -247,12 +247,24 @@ kbd{display:inline-block;font-family:var(--mono);font-size:0.625rem;line-height:
 .stat-n{font-family:var(--mono);font-size:1.875rem;font-weight:600;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;line-height:1.1}
 .stat-l{font-size:0.7812rem;color:var(--ink3);margin-top:2px}
-table{width:100%;border-collapse:collapse;font-size:0.875rem}
-th{text-align:left;font-family:var(--mono);font-size:0.6562rem;letter-spacing:.1em;text-transform:uppercase;
-  color:var(--ink3);font-weight:400;padding:0 0 8px;border-bottom:1px solid var(--rule)}
-td{padding:11px 0;border-bottom:1px solid var(--rule2)}
-td.n{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
-.tbl-wrap{overflow-x:auto}
+/* 単語の進み具合の帯（定着／学習中／未学習）。同じ色の濃淡で段階を表す */
+.wbar{display:grid;grid-template-columns:11.5em 1fr 10.5em;gap:14px;align-items:center;padding:7px 0;font-size:0.8438rem}
+.wbar-t{display:flex;gap:2px;height:10px}
+.wbar-t i{display:block;flex:1 1 0;min-width:3px}
+.wbar-t i:first-child{border-radius:4px 0 0 4px} .wbar-t i:last-child{border-radius:0 4px 4px 0}
+.wbar-t i:only-child{border-radius:4px}
+i.ok{background:var(--accent)} i.mid{background:color-mix(in srgb,var(--accent) 45%,var(--bg))} i.rest{background:var(--surface2)}
+.wbar-n{font-family:var(--mono);font-size:0.75rem;color:var(--ink3);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wbar-n b{color:var(--ink);font-weight:600} .wbar-n span{display:inline-block;min-width:4.6em}
+.legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:0.75rem;color:var(--ink2);margin:0 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.legend em{margin-left:auto;font-style:normal;color:var(--ink3)}
+.cols{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:12px 0 6px;max-width:620px}
+.col{text-align:center} .col-b{height:84px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--rule)}
+.col-b i{display:block;width:min(24px,70%);background:var(--accent);border-radius:4px 4px 0 0}
+.col-n{font-family:var(--mono);font-size:0.75rem;color:var(--ink2);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.col-l{font-size:0.6875rem;color:var(--ink3);margin-top:6px;white-space:nowrap}
+@media (max-width:720px){ .wbar{grid-template-columns:1fr auto;gap:5px 10px} .wbar-t{grid-column:1/-1;order:3} }
 .danger{color:var(--bad)}
 
 .empty{text-align:center;padding:70px 20px;color:var(--ink3)}

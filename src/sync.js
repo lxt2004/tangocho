@@ -1,4 +1,4 @@
-/* 端末間の同期。日本語版・英語版の両方の build.sh が part2.html の __SYNC__ の位置に差し込む。
+/* 端末間の同期。src/jp/build.sh が part2.html の __SYNC__ の位置に差し込む。
    アプリの側で用意しておくもの：LS（保存キー。同期先の行の app にも使う）、defState の
    t / cnt / at / resetAt、save() から syncSoon() を呼ぶ、bump() で myCnt() も増やす、
    srs は setRec() で書き換える、起動時に syncMigrate()、vStats() に syncBox() と bindSync()、
@@ -16,18 +16,17 @@ function devId(){
     try{ localStorage.setItem(k, DEV_); }catch(e){} }
   return DEV_; }
 function myCnt(){ const id = devId();
-  return st.cnt[id] || (st.cnt[id] = { log:{}, done:{}, qlog:{}, quiz:{n:0,ok:0}, at:0 }); }
+  return st.cnt[id] || (st.cnt[id] = { log:{}, done:{}, at:0 }); }
 /* 同期より前の記録は、この端末のぶんとして引き継ぐ。起動時に 1 回だけ呼ぶ */
 function syncMigrate(){
   if(Object.keys(st.cnt).length) return;
-  st.cnt[devId()] = { log:{...st.log}, done:{...st.done}, qlog:{...st.qlog}, quiz:{...st.quiz}, at:Date.now() };
+  st.cnt[devId()] = { log:{...st.log}, done:{...st.done}, at:Date.now() };
   save(); }
 function sumCnt(){
-  const o = { log:{}, done:{}, qlog:{} }, q = { n:0, ok:0 };
+  const o = { log:{}, done:{} };
   for(const id in st.cnt){ const c = st.cnt[id];
-    for(const k in o) for(const d in c[k]||{}) o[k][d] = (o[k][d]||0) + c[k][d];
-    q.n += (c.quiz&&c.quiz.n)|0; q.ok += (c.quiz&&c.quiz.ok)|0; }
-  Object.assign(st, o); st.quiz = q;
+    for(const k in o) for(const d in c[k]||{}) o[k][d] = (o[k][d]||0) + c[k][d]; }
+  Object.assign(st, o);
   const v = Object.values(st.log); st.best = Math.max(st.best||0, ...v, 0);
 }
 /* srs を書き換えるときは必ずここを通す。時刻が新しいほうを同期で採る */
@@ -37,9 +36,9 @@ function setRec(k, r){ if(r) st.srs[k] = r; else delete st.srs[k]; st.t[k] = Dat
    記録は 1 人・1 アプリ（app = LS）で 1 行、st をまるごと JSON で置く。書く前に必ず読んで混ぜるので、
    2 台がオフラインのまま進めても、あとで片方が消えることはない。
      srs            キーごとに、書き換えた時刻（st.t）が新しいほう
-     枚数・小試験    端末ごとに持ち、新しいほうを採ってから足し合わせる（sumCnt）
+     枚数           端末ごとに持ち、新しいほうを採ってから足し合わせる（sumCnt）
      達成日・バッジ   和集合
-     設定・しおり     最後に保存したほう（st.at）。配色と開いている画面は端末ごと
+     設定           最後に保存したほう（st.at）。配色と開いている画面は端末ごと
    URL と anon キーが空なら何もしない（いままでどおり端末内だけで動く）。
    anon キーは公開してよい鍵で、他人の行は RLS で読めない。 */
 const SB_URL = "https://ildwcfbsuuiuhnkdknys.supabase.co";
@@ -83,13 +82,13 @@ function mergeIn(b){
   if(bm && (!am || bm.d > am.d)) st.miss = bm;
   else if(bm && am && bm.d === am.d) am.keys = [...new Set([...am.keys, ...bm.keys])].sort();
   st.kv = Math.max(st.kv|0, b.kv|0);
-  /* 残り（設定・しおり・前回の続き など）は、最後に保存したほうをまるごと採る */
+  /* 残り（設定・前回の続き など）は、最後に保存したほうをまるごと採る */
   if((b.at||0) > (st.at||0)){
     LOCAL_CFG.forEach(k=>{ b.cfg[k] = st.cfg[k]; });
     for(const k in st) if(!(k in b) && !MERGED.includes(k)) delete st[k];
     for(const k in b)  if(!MERGED.includes(k)) st[k] = b[k]; }
 }
-const MERGED = ["srs","t","cnt","log","done","qlog","quiz","best","clear","badges","miss","kv","resetAt"];
+const MERGED = ["srs","t","cnt","log","done","best","clear","badges","miss","kv","resetAt"];
 
 function sync(){
   if(!sb || !sbUser) return Promise.resolve();
