@@ -16,14 +16,14 @@ function devId(){
     try{ localStorage.setItem(k, DEV_); }catch(e){} }
   return DEV_; }
 function myCnt(){ const id = devId();
-  return st.cnt[id] || (st.cnt[id] = { log:{}, done:{}, at:0 }); }
+  return st.cnt[id] || (st.cnt[id] = { log:{}, done:{}, fresh:{}, at:0 }); }
 /* 同期より前の記録は、この端末のぶんとして引き継ぐ。起動時に 1 回だけ呼ぶ */
 function syncMigrate(){
   if(Object.keys(st.cnt).length) return;
-  st.cnt[devId()] = { log:{...st.log}, done:{...st.done}, at:Date.now() };
+  st.cnt[devId()] = { log:{...st.log}, done:{...st.done}, fresh:{...st.fresh}, at:Date.now() };
   save(); }
 function sumCnt(){
-  const o = { log:{}, done:{} };
+  const o = { log:{}, done:{}, fresh:{} };
   for(const id in st.cnt){ const c = st.cnt[id];
     for(const k in o) for(const d in c[k]||{}) o[k][d] = (o[k][d]||0) + c[k][d]; }
   Object.assign(st, o);
@@ -88,7 +88,7 @@ function mergeIn(b){
     for(const k in st) if(!(k in b) && !MERGED.includes(k)) delete st[k];
     for(const k in b)  if(!MERGED.includes(k)) st[k] = b[k]; }
 }
-const MERGED = ["srs","t","cnt","log","done","best","clear","badges","miss","kv","resetAt"];
+const MERGED = ["srs","t","cnt","log","done","fresh","best","clear","badges","miss","kv","resetAt"];
 
 function sync(){
   if(!sb || !sbUser) return Promise.resolve();
