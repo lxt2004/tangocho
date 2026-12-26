@@ -336,6 +336,46 @@ const PAIR = {};
   PAIRS.forEach(x=>{ const [a,b] = x.split(":");
     if(byW[a] && byW[b]){ PAIR[a] = byW[b]; PAIR[b] = byW[a]; } }); }
 /* 相方のカード。BOX も出して「片方だけ進んでいる」のが見えるようにする */
+/* 実際の用例。yourei/<レベル>.json（yourei_build.py が作る）を、そのレベルのカードを初めてめくったときに読む。
+   s = [教材, 節, 段落, 行, 日本語（{漢字|かな}）, 中国語]、w = 語 → [文の番号, 語の始まり, 終わり, …] */
+const YO = {}, YOP = {};
+function loadYo(lv){
+  if(!YOP[lv]) YOP[lv] = fetch("yourei/"+lv+".json").then(r=>{ if(!r.ok) throw 0; return r.json(); })
+    .then(o=>{ YO[lv]=o; }).catch(()=>{ YOP[lv]=null; });      // 圏外などで読めなければ、次のカードでもう一度試す
+  return YOP[lv]; }
+function yoBox(it){
+  if(!shown) return "";
+  if(!YO[it.lv]) loadYo(it.lv).then(()=>{ const e = $("#yo"); if(e && cur===it && YO[it.lv]) e.innerHTML = yoHtml(it); });
+  return '<div id="yo">'+(YO[it.lv] ? yoHtml(it) : "")+'</div>'; }
+function yoHtml(it){
+  const o = YO[it.lv], a = o.w[it.w+"/"+it.r]; if(!a) return "";
+  let h = '<div class="yo-h">実際の用例</div>';
+  for(let i=0; i<a.length; i+=3){
+    const s = o.s[a[i]];
+    h += '<div class="yo"><div class="ex-jp">'+yoRuby(s[4], a[i+1], a[i+2])+'</div><div class="ex-zh">'+esc(s[5])+'</div>' +
+      '<div class="yo-f">'+spk(s[4].replace(/\{([^|{}]*)\|[^}]*\}/g,"$1"),"聞く",1)+
+      '<button class="chip" data-yo="'+a[i]+'" data-yolv="'+it.lv+'">'+esc(yoSrc(s[0]))+' を開く →</button></div></div>'; }
+  return h; }
+const yoSrc = id => id===MD_MAIN ? "01–113 日中対訳" : id.startsWith("R/") ? rbName(id) : ckName(id);
+/* {漢字|かな} を ruby にし、from〜to 文字め（ふりがなを除いて数える）を太くする */
+function yoRuby(s, from, to){
+  let n = 0, out = "", on = false;
+  const put = (len, html)=>{ const w = n>=from && n<to; if(w!==on){ out += w ? "<b>" : "</b>"; on = w; } out += html; n += len; };
+  for(const m of s.matchAll(/\{([^|{}]*)\|([^}]*)\}|[^]/gu)){
+    if(m[1]!==undefined) put(m[1].length, "<ruby>"+esc(m[1])+"<rt>"+esc(m[2])+"</rt></ruby>");
+    else put(m[0].length, esc(m[0])); }
+  return out + (on ? "</b>" : ""); }
+let mdMark = null;          // カードの用例から開いた行 {id, k, p, l}
+function yoOpen(s){ stopSay(); mdMark = {id:s[0], k:s[1], p:s[2], l:s[3]};
+  st.cfg.mdDoc = s[0]; mdSetPos(s[0], s[1]); st._tq = ""; setView("text"); }
+function mdShowMark(id, i){
+  const m = mdMark; if(!m) return;
+  if(m.id!==id || m.k!==i || (st._tq||"").trim()){ mdMark = null; return; }
+  const p = document.querySelectorAll("#view .md-para")[m.p], el = p && p.children[m.l]; if(!el) return;
+  el.classList.add("md-mark");
+  p.insertAdjacentHTML("beforeend", '<button class="chip" data-yoback="1" style="margin-top:8px">← 単語カードに戻る</button>');
+  el.scrollIntoView({block:"center"}); }
+
 function pairBox(it){
   const o = PAIR[it.w]; if(!o) return "";
   const r = rec(o), self = /〈自〉/.test(it.c) ? "自" : /〈他〉/.test(it.c) ? "他" : "";
@@ -396,15 +436,19 @@ const setList = v => { st.cfg[LKEY[CT()]] = v; save(); };
 /* 溜まった復習を全部積むと「1 / 270」になって心が折れる。
    1 日ぶん（ノルマの 2 倍）で切って、残りは翌日に回す。 */
 const dueCap = () => Math.max(st.cfg.goal * 2, st.cfg.perDay * 6);   // 新しい語 1 つにつき、復習は 2 か月あまりで 6 回ほど
-/* 新しい語を出す順。N3 → N2 → N1 で、同じレベルの中では全分類をその語数に応じて均等に混ぜる。
+/* 新しい語を出す順。N3 → N2 → N1 で、同じレベルの中では、対訳タブの文章に多く出た語の段（FREQ）から先に出す。
+   同じ段の中では全分類をその語数に応じて均等に混ぜる。自他ペアは、よく出るほうの段に 2 語とも入れる。
    分類の中は決まった順のシャッフル（五十音順だと似た語が続くため）。自他ペアだけは相方と続くよう元の並びのまま。
    毎回同じ順になるので、途中でやめても続きから出る。 */
 const NEWPOS = new Map();
 { const h = t => { let x = 2166136261; for(const ch of t) x = Math.imul(x ^ ch.codePointAt(0), 16777619); return x >>> 0; };
-  const gs = {}; VOCAB.forEach(v=>{ (gs[v.lv+v.cat] = gs[v.lv+v.cat] || []).push(v); });
+  const bd = new Map(); for(const b in FREQ) FREQ[b].split(" ").forEach(k=>bd.set(k, +b));
+  const b1 = v => bd.get((v.w+"/"+v.r).replace(/ /g,"_"))||0;
+  const band = v => v.cat==="動詞・自他ペア" && PAIR[v.w] ? Math.max(b1(v), b1(PAIR[v.w])) : b1(v);
+  const gs = {}; VOCAB.forEach(v=>{ const k = v.lv+"|"+band(v)+"|"+v.cat; (gs[k] = gs[k] || []).push(v); });
   for(const k in gs){ const a = gs[k];
     if(a[0].cat !== "動詞・自他ペア"){ const hs = new Map(a.map(v=>[v, h(v.w+"/"+v.r)])); a.sort((x,y)=>hs.get(x)-hs.get(y)); }
-    a.forEach((v,i)=>NEWPOS.set(v, (3-v.lv)*10 + (i+.5)/a.length)); } }
+    a.forEach((v,i)=>NEWPOS.set(v, (3-v.lv)*10 + 4-k.split("|")[1] + (i+.5)/a.length)); } }
 const freshList = p => p.filter(isNew).sort((a,b)=>NEWPOS.get(a)-NEWPOS.get(b));
 const freshToday = () => (st.fresh||{})[dstr()]||0;
 const freshLeft  = () => Math.max(0, st.cfg.perDay - freshToday());
@@ -471,7 +515,7 @@ function vCards(){
                              : '<div class="reading" style="font-family:var(--jp);font-size:1.7rem;color:var(--ink)">'+esc(cur.w)+'</div><div class="reading">'+esc(cur.r)+'</div>') +
      '<div class="ex"><div class="ex-jp">'+ruby(cur.f)+'</div><div class="ex-zh">'+esc(cur.exc)+'</div>' +
      '<div style="margin-top:12px;display:flex;gap:8px">'+spk(sayW(cur),"単語",1)+spk(sayJP(cur.f),"例文",1)+'</div></div>' +
-     pairBox(cur)
+     pairBox(cur) + yoBox(cur)
   });
 }
 
@@ -1015,6 +1059,7 @@ function vText(){
   ["#mdSel","#mdSel2"].forEach(id=>{ const s=$(id); if(s) s.onchange=()=>mdOpen(+s.value); });
   const inp=$("#tq"); inp.oninput=()=>{ st._tq=inp.value; const c=inp.selectionStart;
     vText(); const n=$("#tq"); n.focus(); n.setSelectionRange(c,c); };
+  mdShowMark(id, i);
 }
 const mdTop = ()=>{ scrollTo(0,0); const w=$("main"); if(w) w.scrollTop=0; };
 function mdOpen(k){ mdSetPos(mdId(), k); st._tq=""; save(); vText(); mdTop(); }
@@ -1032,6 +1077,8 @@ $("#themeBtn").onclick = ()=>{
   r.setAttribute("data-theme", st.cfg.theme); };
 document.addEventListener("click", e=>{
   const s=e.target.closest("[data-say]");    if(s){ say(strip(s.dataset.say)); return; }
+  const yo=e.target.closest("[data-yo]");    if(yo){ yoOpen(YO[yo.dataset.yolv].s[+yo.dataset.yo]); return; }
+  if(e.target.closest("[data-yoback]")){ mdMark = null; setView("cards"); return; }
   const d=e.target.closest("[data-deck]");
   if(d){ const c=d.dataset.deck, i=st.cfg.decks.indexOf(c);
     if(i<0) st.cfg.decks.push(c); else if(st.cfg.decks.length>1) st.cfg.decks.splice(i,1);

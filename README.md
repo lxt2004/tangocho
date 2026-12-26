@@ -84,7 +84,10 @@ cd src/jp && python3 bunpou_build.py && ./build.sh
   音声エンジンに渡す。「十分」を「じゅうぶん」と読まれるような食い違いを防ぐためで、
   一覧にない語も、例文どうしで読みが割れていれば少数派のほうを自動で仮名に開く（`YOMI2`）
 - 学習記録は localStorage（キー `ai-no-tangocho/v1`）
-- 新しい語は N3 → N2 → N1 の順で、同じレベルの中は全分類を混ぜて出す（`NEWPOS`）。1 日の数は `st.cfg.perDay`、
+- カードの「実際の用例」は `yourei/<レベル>.json`。`texts/` か語彙を変えたら `build.sh` → `python src/jp/yourei_build.py` → `build.sh` で作り直す
+  （節・段落・行の番号で「対訳」を開くため）。`-v` で、語義が訳にはっきり出ていない用例の一覧が出る。おかしい語は `NG` に足す
+- `.github/workflows/keepalive.yml` が 3 日に 1 回データベースに問い合わせ、Supabase の無料枠の自動停止を防ぐ
+- 新しい語は N3 → N2 → N1 の順。同じレベルの中は、対訳タブの文章に多く出た語の段（`src/jp/freq.js`）から、全分類を混ぜて出す（`NEWPOS`）。1 日の数は `st.cfg.perDay`、
   その日に始めた数は `st.fresh`。「既知」（採点 4）は最後の BOX に入れ、ノルマにも新しい語にも数えない
 
 ## 端末間の同期

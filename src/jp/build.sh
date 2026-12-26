@@ -16,6 +16,7 @@ python add_build.py            # 五十音順の追加語彙 add/*.txt を検査
 
 {
 echo "const VER=\"$VER\";"
+cat freq.js                    # 文章に出た回数の段階（yourei_build.py が作る。新しい語を出す順に使う）
 echo 'const VOCAB=[];'
 echo 'let _c="";'
 echo 'const P=s=>s.replace(/[（(][^）)]*[）)]/g,"");'
