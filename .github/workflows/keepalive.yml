@@ -1,0 +1,22 @@
+# Supabase の無料プロジェクトは、しばらく使わないと止まる。3 日に 1 回、データベースまで届く問い合わせをする。
+# 鍵は src/sync.js にも書いてある公開用のもの。anon には表を読む権限がないので、記録は取れない（42501 が返れば届いている）。
+name: keepalive
+on:
+  schedule:
+    - cron: "17 3 */3 * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            r=$(curl -sS -m 30 "https://ildwcfbsuuiuhnkdknys.supabase.co/rest/v1/progress?select=app&limit=1" \
+                -H "apikey: sb_publishable_PyFjmJo2xEDQJ7-PxvFysQ_DWmRaiZM") || true
+            echo "$r"
+            case "$r" in *42501*|\[*) echo ok; exit 0;; esac
+            sleep 20
+          done
+          echo "データベースに届かない。Supabase の画面でプロジェクトが止まっていないか確かめる"; exit 1
